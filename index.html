@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-BKAD — Executive Monitoring Keuangan Daerah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- CDN Ringan untuk Grafik, ETL Excel Client-Side, PDF & Ikon -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js" defer></script>
+</head>
+<body>
+
+  <!-- ======================================================================
+       SCREEN 0 — HALAMAN LOGIN (AUTH GUARD)
+       ====================================================================== -->
+  <section id="loginScreen" class="login-shell">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-emblem">
+          <i data-lucide="landmark" style="width:28px;height:28px"></i>
+        </div>
+        <h1>E-BKAD</h1>
+        <p>Executive Monitoring Keuangan Daerah — APBD Command Center</p>
+      </div>
+
+      <form id="loginForm" autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="loginUsername">Username</label>
+          <div class="input-wrap">
+            <span class="input-icon"><i data-lucide="user" style="width:16px;height:16px"></i></span>
+            <input id="loginUsername" class="input-field" type="text" placeholder="kepala.bkad" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Password</label>
+          <div class="input-wrap">
+            <span class="input-icon"><i data-lucide="lock" style="width:16px;height:16px"></i></span>
+            <input id="loginPassword" class="input-field" type="password" placeholder="Masukkan password pimpinan" required style="padding-right:40px" />
+            <button type="button" id="togglePassBtn" class="input-toggle-btn" title="Tampilkan/Sembunyikan Password">
+              <i data-lucide="eye" style="width:16px;height:16px"></i>
+            </button>
+          </div>
+          <div id="loginError" class="form-error hidden"></div>
+        </div>
+
+        <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-secondary)">
+          <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">
+            <input id="loginRemember" type="checkbox" checked />
+            Ingat sesi (Auto-logout 60m diam)
+          </label>
+        </div>
+
+        <button id="loginSubmitBtn" type="submit" class="btn btn-primary btn-lg btn-full">
+          <i data-lucide="shield-check" style="width:17px;height:17px"></i>
+          <span>Masuk ke Command Center</span>
+        </button>
+      </form>
+
+      <!-- Muncul otomatis HANYA bila GAS_URL di js/config.js masih placeholder -->
+      <div id="localModeBanner" class="local-mode-banner hidden">
+        <strong>Mode Pratinjau Lokal (Tanpa Backend GAS)</strong>
+        URL Web App GAS di <code>js/config.js</code> belum diisi. Anda tetap dapat menguji upload 3 file Excel SIPD, analitik, dan ekspor Excel/PDF langsung di browser (IndexedDB).
+        <button id="enterLocalModeBtn" type="button" class="btn btn-secondary btn-sm btn-full" style="margin-top:10px">
+          <i data-lucide="play-circle" style="width:15px;height:15px"></i>
+          Masuk Mode Pratinjau Lokal
+        </button>
+      </div>
+
+      <p style="text-align:center;font-size:11.5px;color:var(--text-muted);margin:18px 0 0">
+        Akses Terbatas Pimpinan BKAD · Token HMAC Stateless via Script Properties
+      </p>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       APP SHELL — FLOATING GLASS SIDEBAR + GLOBAL CONTROL BAR + 6 VIEWS
+       ====================================================================== -->
+  <div id="sidebarScrim" class="sidebar-scrim"></div>
+
+  <div id="appShell" class="app-shell hidden">
+    <!-- FLOATING LEFT SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="sidebar-logo"><i data-lucide="landmark" style="width:20px;height:20px"></i></div>
+          <div class="brand-text">
+            <h2>E-BKAD</h2>
+            <span>APBD Command Center</span>
+          </div>
+        </div>
+        <button id="collapseSidebarBtn" class="btn btn-ghost btn-sm" style="padding:0 6px" title="Lipat Sidebar">
+          <i data-lucide="panel-left-close" style="width:16px;height:16px"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <button class="nav-item active" data-view="dashboard">
+          <i data-lucide="layout-dashboard" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Dashboard Eksekutif</span>
+        </button>
+        <button class="nav-item" data-view="lra">
+          <i data-lucide="file-spreadsheet" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Penatausahaan & LRA</span>
+          <span id="navBadgeLra" class="nav-badge">39</span>
+        </button>
+        <button class="nav-item" data-view="belanja">
+          <i data-lucide="layers" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Belanja & RKA/DPA</span>
+          <span id="navBadgeRka" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="pendapatan">
+          <i data-lucide="trending-up" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Pendapatan Daerah</span>
+        </button>
+        <button class="nav-item" data-view="data">
+          <i data-lucide="upload-cloud" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Pusat Data & Migrasi</span>
+          <span id="navBadgeSnap" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <!-- Kartu Sorotan Snapshot Aktif (mengikuti gaya budget3.jpg) -->
+      <div class="sidebar-promo">
+        <span class="sidebar-promo-badge">
+          <i data-lucide="zap" style="width:11px;height:11px"></i>
+          <span id="sidebarModeTag">Turbo Cache</span>
+        </span>
+        <h4 id="sidebarSnapTitle">Belum Ada Snapshot</h4>
+        <p id="sidebarSnapSub">Unggah 3 file Excel SIPD untuk memulai pemantauan APBD.</p>
+        <button type="button" class="sidebar-promo-btn" data-jump="data">
+          <span>Update Data</span>
+          <i data-lucide="arrow-right" style="width:13px;height:13px"></i>
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="nav-item" data-view="akun">
+          <i data-lucide="settings" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Pengaturan Akun</span>
+        </button>
+        <button id="logoutBtn" class="nav-item danger">
+          <i data-lucide="log-out" style="width:18px;height:18px;flex-shrink:0"></i>
+          <span class="nav-label">Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <main class="main-wrap">
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:240px">
+          <button id="mobileMenuBtn" class="icon-pill-btn mobile-menu-btn" title="Buka Menu">
+            <i data-lucide="menu" style="width:19px;height:19px"></i>
+          </button>
+          <div class="topbar-search">
+            <span class="search-icon"><i data-lucide="search" style="width:16px;height:16px"></i></span>
+            <input id="globalSearchInput" type="search" placeholder="Cari cepat rekening, item belanja, atau SKPD... (Tekan Enter)" />
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="perfTelemetryPill" class="pill pill-info tabular" title="Latensi & status cache aktif">Siap</span>
+
+          <button id="alertBellBtn" class="icon-pill-btn" title="Lihat Early Warning Pimpinan">
+            <i data-lucide="bell" style="width:18px;height:18px"></i>
+            <span id="alertCountBadge" class="notif-count hidden">0</span>
+          </button>
+
+          <button id="openExportBtn" class="btn btn-primary">
+            <i data-lucide="download" style="width:16px;height:16px"></i>
+            <span>Export Excel / PDF</span>
+          </button>
+
+          <div id="userProfilePill" class="user-pill" data-jump="akun" title="Pengaturan Akun Kepala BKAD">
+            <div class="user-avatar">KB</div>
+            <div class="user-meta">
+              <strong id="headerUserName">Kepala BKAD</strong>
+              <span id="headerUserRole">Executive Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- PAGE HEADER + PERSISTENT GLOBAL CONTROL BAR -->
+      <div class="page-header-row">
+        <div class="page-title-block">
+          <div id="pageEyebrow" class="eyebrow">Command Center APBD</div>
+          <h1 id="pageTitle">Dashboard Eksekutif</h1>
+          <p id="pageSubtitle">Ringkasan postur APBD, serapan LRA, dan deteksi dini pos anggaran kritis.</p>
+        </div>
+
+        <div id="globalControlBar" class="control-bar">
+          <select id="ctrlTahun" class="control-select" title="Tahun Anggaran">
+            <option value="">Tahun: -</option>
+          </select>
+          <select id="ctrlTahapan" class="control-select" title="Tahapan APBD">
+            <option value="">Tahapan: -</option>
+          </select>
+          <select id="ctrlSnapshot" class="control-select" title="Tanggal Cut-Off Snapshot">
+            <option value="">Cut-Off: Belum ada data</option>
+          </select>
+
+          <div class="segmented-toggle" role="group" aria-label="Mode Entitas SKPD">
+            <button type="button" class="segmented-btn active" data-mode="induk">SKPD Induk (39)</button>
+            <button type="button" class="segmented-btn" data-mode="subunit">Sub-Unit / UPT (126)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- EMPTY DATA BANNER (Jika belum pernah unggah Excel) -->
+      <section id="emptyDataState" class="glass-card empty-state hidden">
+        <div class="empty-icon"><i data-lucide="database-zap" style="width:30px;height:30px"></i></div>
+        <h3>Belum Ada Snapshot Data APBD Aktif</h3>
+        <p>Unggah 3 berkas ekspor SIPD (<code>anggaran.xlsx</code>, <code>pendapatan.xlsx</code>, dan <code>LRA_SKPD.xlsx</code>) pada menu Pusat Data untuk membangun seluruh dashboard analitik secara instan.</p>
+        <button type="button" class="btn btn-primary btn-lg" data-jump="data">
+          <i data-lucide="upload-cloud" style="width:18px;height:18px"></i>
+          Buka Pusat Data & Upload Excel
+        </button>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 1 — DASHBOARD EKSEKUTIF (RINGKASAN APBD)
+           ==================================================================== -->
+      <section id="view-dashboard" class="view-section">
+        <!-- Row 1: 5 KPI Cards -->
+        <div class="kpi-grid-5" style="margin-bottom:16px">
+          <div class="glass-card interactive kpi-card">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge badge-indigo"><i data-lucide="wallet" style="width:19px;height:19px"></i></div>
+              <span id="kpiPendPct" class="pill pill-success tabular">0%</span>
+            </div>
+            <div class="kpi-label">Pendapatan Daerah (4)</div>
+            <div id="kpiPendReal" class="kpi-value tabular">Rp 0</div>
+            <div class="kpi-sub"><span>Anggaran</span><strong id="kpiPendAngg" class="tabular">Rp 0</strong></div>
+            <div class="kpi-mini-bar"><div id="kpiPendBar" class="kpi-mini-bar-fill pipe-good" style="width:0%"></div></div>
+          </div>
+
+          <div class="glass-card interactive kpi-card">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge badge-sky"><i data-lucide="credit-card" style="width:19px;height:19px"></i></div>
+              <span id="kpiBelPct" class="pill pill-success tabular">0%</span>
+            </div>
+            <div class="kpi-label">Belanja Daerah (5)</div>
+            <div id="kpiBelReal" class="kpi-value tabular">Rp 0</div>
+            <div class="kpi-sub"><span>Anggaran</span><strong id="kpiBelAngg" class="tabular">Rp 0</strong></div>
+            <div class="kpi-mini-bar"><div id="kpiBelBar" class="kpi-mini-bar-fill pipe-good" style="width:0%"></div></div>
+          </div>
+
+          <div class="glass-card interactive kpi-card">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge badge-violet"><i data-lucide="repeat" style="width:19px;height:19px"></i></div>
+              <span id="kpiPembPct" class="pill pill-info tabular">0%</span>
+            </div>
+            <div class="kpi-label">Pembiayaan Daerah (6)</div>
+            <div id="kpiPembReal" class="kpi-value tabular">Rp 0</div>
+            <div class="kpi-sub"><span>Anggaran</span><strong id="kpiPembAngg" class="tabular">Rp 0</strong></div>
+            <div class="kpi-mini-bar"><div id="kpiPembBar" class="kpi-mini-bar-fill pipe-indigo" style="width:0%"></div></div>
+          </div>
+
+          <div class="glass-card interactive kpi-card">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge badge-green"><i data-lucide="scale" style="width:19px;height:19px"></i></div>
+              <span id="kpiSurplusBadge" class="pill pill-success">Surplus</span>
+            </div>
+            <div class="kpi-label">Surplus / (Defisit)</div>
+            <div id="kpiSurplusReal" class="kpi-value tabular">Rp 0</div>
+            <div class="kpi-sub"><span>Target APBD</span><strong id="kpiSurplusAngg" class="tabular">Rp 0</strong></div>
+            <div class="kpi-mini-bar"><div id="kpiSurplusBar" class="kpi-mini-bar-fill pipe-good" style="width:100%"></div></div>
+          </div>
+
+          <div class="glass-card interactive kpi-card">
+            <div class="kpi-top">
+              <div class="kpi-icon-badge badge-rose"><i data-lucide="landmark" style="width:19px;height:19px"></i></div>
+              <span class="pill pill-violet">Berjalan</span>
+            </div>
+            <div class="kpi-label">SILPA Berjalan</div>
+            <div id="kpiSilpaReal" class="kpi-value tabular">Rp 0</div>
+            <div class="kpi-sub"><span>APBD Berimbang</span><strong id="kpiSilpaAngg" class="tabular">Rp 0</strong></div>
+            <div class="kpi-mini-bar"><div class="kpi-mini-bar-fill pipe-indigo" style="width:100%"></div></div>
+          </div>
+        </div>
+
+        <!-- Row 2: Pipa Serapan & Early Warning Panel -->
+        <div class="grid-60-40" style="margin-bottom:16px">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="activity" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Grafik Pipa Serapan APBD</h3>
+                  <p>Merah &lt;50% (Kritis) · Kuning 50–80% (Sedang) · Hijau &gt;80% (Baik)</p>
+                </div>
+              </div>
+            </div>
+            <div id="dashPipelineList" class="pipeline-list"></div>
+          </div>
+
+          <div class="glass-card section-card" id="earlyWarningCard">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon" style="background:var(--danger-bg);color:var(--danger-text)">
+                  <i data-lucide="alert-triangle" style="width:17px;height:17px"></i>
+                </div>
+                <div>
+                  <h3>Early Warning Pimpinan</h3>
+                  <p>Deteksi dini pos kritis &amp; serapan SKPD rendah</p>
+                </div>
+              </div>
+              <span id="earlyWarningBadge" class="pill pill-danger">0 Alert</span>
+            </div>
+            <div id="dashAlertList" class="alert-list"></div>
+          </div>
+        </div>
+
+        <!-- Row 3: Donut Komposisi & Kurva S Tren -->
+        <div class="grid-45-55" style="margin-bottom:16px">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="pie-chart" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Komposisi APBD</h3>
+                  <p>Proporsi Realisasi per Kelompok Akun</p>
+                </div>
+              </div>
+              <div class="segmented-toggle">
+                <button type="button" class="segmented-btn active" data-donut-tab="pendapatan">Pendapatan</button>
+                <button type="button" class="segmented-btn" data-donut-tab="belanja">Belanja</button>
+              </div>
+            </div>
+            <div class="donut-wrap">
+              <div class="donut-canvas-wrap">
+                <canvas id="chartDashDonut"></canvas>
+                <div class="donut-center">
+                  <strong id="dashDonutVal" class="tabular">Rp 0</strong>
+                  <span id="dashDonutSub">Realisasi</span>
+                </div>
+              </div>
+              <div id="dashDonutLegend" class="custom-legend"></div>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="trending-up" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Kurva S Tren Realisasi (Jan – Hari Ini)</h3>
+                  <p>Pergerakan akumulasi Pendapatan vs Belanja antar tanggal snapshot</p>
+                </div>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="chartDashTrend"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Rasio Fiskal + Top 5 & Bottom 5 SKPD -->
+        <div class="grid-3">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="gauge" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Rasio Fiskal Daerah</h3>
+                  <p>Indikator kesehatan kemandirian APBD</p>
+                </div>
+              </div>
+            </div>
+            <div id="dashFiscalRatios" class="ratio-stack"></div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon" style="background:var(--success-bg);color:var(--success-text)">
+                  <i data-lucide="award" style="width:17px;height:17px"></i>
+                </div>
+                <div>
+                  <h3>Top 5 Serapan Tertinggi</h3>
+                  <p id="top5SubLabel">Mode SKPD Induk</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-jump="lra">Lihat Semua</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>#</th><th>Entitas</th><th class="num">%</th></tr></thead>
+                <tbody id="dashTop5Body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon" style="background:var(--danger-bg);color:var(--danger-text)">
+                  <i data-lucide="arrow-down-circle" style="width:17px;height:17px"></i>
+                </div>
+                <div>
+                  <h3>Bottom 5 Serapan Terendah</h3>
+                  <p id="bot5SubLabel">Prioritas evaluasi pimpinan</p>
+                </div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-jump="lra">Audit LRA</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead><tr><th>#</th><th>Entitas</th><th class="num">%</th></tr></thead>
+                <tbody id="dashBot5Body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 2 — PENATAUSAHAAN & LRA INTERAKTIF
+           ==================================================================== -->
+      <section id="view-lra" class="view-section hidden">
+        <div class="grid-50-50" style="margin-bottom:16px">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="bar-chart-3" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Anggaran vs Realisasi per Kelompok</h3>
+                  <p>Perbandingan akun 4.1–4.3, 5.1–5.4, dan 6.1</p>
+                </div>
+              </div>
+            </div>
+            <div class="chart-box tall"><canvas id="chartLraGroup"></canvas></div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="list-ordered" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Peringkat % Serapan SKPD</h3>
+                  <p id="lraRankSub">Menampilkan 39 SKPD Induk (Terkonsolidasi)</p>
+                </div>
+              </div>
+              <select id="lraRankOrder" class="control-select" style="height:30px;font-size:12px">
+                <option value="desc">Tertinggi → Terendah</option>
+                <option value="asc">Terendah → Tertinggi</option>
+              </select>
+            </div>
+            <div class="chart-box tall"><canvas id="chartLraRank"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Filter Lokal LRA & Bandingkan Tanggal -->
+        <div class="glass-card section-card" style="margin-bottom:16px">
+          <div class="filter-bar-inline">
+            <select id="lraFilterEntity" class="select-field" style="flex:1.4;min-width:220px">
+              <option value="__ALL__">Konsolidasi Seluruh Daerah</option>
+            </select>
+            <select id="lraFilterLevel" class="select-field" style="width:170px">
+              <option value="6">Tampilkan s.d. Level 6</option>
+              <option value="1">Level 1 (Akun)</option>
+              <option value="2">s.d. Level 2 (Kelompok)</option>
+              <option value="3" selected>s.d. Level 3 (Jenis)</option>
+              <option value="4">s.d. Level 4 (Objek)</option>
+              <option value="5">s.d. Level 5 (Rincian)</option>
+            </select>
+            <input id="lraSearchInput" class="input-field" type="search" placeholder="Cari kode / uraian rekening..." style="flex:1;min-width:200px" />
+            <select id="lraCompareSnap" class="select-field" style="width:210px" title="Bandingkan dengan Tanggal Snapshot Lain">
+              <option value="">Komparasi Tanggal: Nonaktif</option>
+            </select>
+            <button type="button" id="lraExpandAllBtn" class="btn btn-secondary btn-sm">Buka Semua</button>
+            <button type="button" id="lraCollapseAllBtn" class="btn btn-secondary btn-sm">Tutup</button>
+          </div>
+          <div id="lraEntityBanner" class="hidden" style="margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--info-bg);color:var(--info-text);font-size:12.5px;font-weight:600"></div>
+        </div>
+
+        <!-- Tabel LRA Hierarkis -->
+        <div class="glass-card section-card">
+          <div class="card-head">
+            <div class="card-title-group">
+              <div class="card-title-icon"><i data-lucide="table-2" style="width:17px;height:17px"></i></div>
+              <div>
+                <h3>Tabel LRA Hierarkis</h3>
+                <p id="lraTableCount">0 baris rekening ditampilkan</p>
+              </div>
+            </div>
+          </div>
+          <div class="table-scroll" style="max-height:560px">
+            <table class="data-table">
+              <thead id="lraTableHead"></thead>
+              <tbody id="lraTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 3 — EKSPLORASI BELANJA & RKA/DPA (16.853 ITEM)
+           ==================================================================== -->
+      <section id="view-belanja" class="view-section hidden">
+        <div class="grid-3" style="margin-bottom:16px">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div><h3>Pagu per 8 Urusan</h3><p>Distribusi pagu berdasarkan urusan pemerintahan</p></div>
+            </div>
+            <div class="donut-wrap" style="grid-template-columns:165px 1fr">
+              <div class="donut-canvas-wrap" style="width:160px;height:160px">
+                <canvas id="chartRkaUrusan"></canvas>
+                <div class="donut-center"><strong id="rkaUrusanVal">Rp 0</strong><span id="rkaUrusanSub">Urusan</span></div>
+              </div>
+              <div id="rkaUrusanLegend" class="custom-legend"></div>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div><h3>Pagu per 35 Sumber Dana</h3><p>PAD, DAU, DAK, DBH, BLUD, dll.</p></div>
+            </div>
+            <div class="donut-wrap" style="grid-template-columns:165px 1fr">
+              <div class="donut-canvas-wrap" style="width:160px;height:160px">
+                <canvas id="chartRkaSumber"></canvas>
+                <div class="donut-center"><strong id="rkaSumberVal">Rp 0</strong><span id="rkaSumberSub">Sumber</span></div>
+              </div>
+              <div id="rkaSumberLegend" class="custom-legend"></div>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div><h3>Proporsi Jenis Belanja</h3><p>Pegawai, Barang/Jasa, Modal, &amp; Transfer</p></div>
+            </div>
+            <div id="rkaJenisPipeline" class="pipeline-list"></div>
+          </div>
+        </div>
+
+        <!-- Panel Cascading Filter 9 Level & Search Audit Lintas SKPD -->
+        <div class="glass-card section-card" style="margin-bottom:16px">
+          <div class="audit-highlight-strip">
+            <div style="flex:1;min-width:260px">
+              <div class="input-wrap">
+                <span class="input-icon"><i data-lucide="search" style="width:16px;height:16px"></i></span>
+                <input id="rkaSearchAudit" class="input-field" type="search" placeholder='Audit kata kunci lintas SKPD (misal: "Perjalanan Dinas", "ATK", "Makan Minum")...' />
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:11px;color:var(--text-muted);font-weight:600">Total Pagu Hasil Filter</div>
+                <strong id="rkaFilteredTotal" class="tabular" style="font-size:17px;color:var(--primary)">Rp 0</strong>
+              </div>
+              <span id="rkaFilteredCountPill" class="pill pill-info tabular">0 Item</span>
+              <span id="rkaNonSshPill" class="pill pill-warning tabular">0 Non-SSH</span>
+              <select id="rkaCompareStage" class="control-select" title="Komparasi Tahapan (Pokok vs Pergeseran vs Perubahan)">
+                <option value="">Komparasi Tahapan: Nonaktif</option>
+              </select>
+              <button type="button" id="rkaResetBtn" class="btn btn-secondary btn-sm">Reset Filter</button>
+            </div>
+          </div>
+          <div id="rkaStageDeltaBanner" class="hidden" style="margin-bottom:10px;padding:10px 14px;border-radius:12px;background:rgba(219,234,254,0.75);color:var(--info-text);font-size:12.5px;font-weight:600"></div>
+
+          <div class="filter-grid-9">
+            <select id="fRkaUrusan" class="select-field"><option value="">1. Semua Urusan</option></select>
+            <select id="fRkaSkpd" class="select-field"><option value="">2. Semua SKPD Induk</option></select>
+            <select id="fRkaSubUnit" class="select-field"><option value="">3. Semua Sub-Unit</option></select>
+            <select id="fRkaProgram" class="select-field"><option value="">4. Semua Program</option></select>
+            <select id="fRkaKegiatan" class="select-field"><option value="">5. Semua Kegiatan</option></select>
+            <select id="fRkaSubKegiatan" class="select-field"><option value="">6. Semua Sub-Kegiatan</option></select>
+            <select id="fRkaSumber" class="select-field"><option value="">7. Semua Sumber Dana</option></select>
+            <select id="fRkaRekening" class="select-field"><option value="">8. Semua Kode Rekening</option></select>
+            <select id="fRkaSsh" class="select-field">
+              <option value="">9. Semua Status (SSH &amp; Non-SSH)</option>
+              <option value="ssh">Hanya SSH</option>
+              <option value="nonssh">Hanya Non-SSH</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Tabel RKA/DPA Paginasi Instan -->
+        <div class="glass-card section-card">
+          <div class="card-head">
+            <div class="card-title-group">
+              <div class="card-title-icon"><i data-lucide="list-filter" style="width:17px;height:17px"></i></div>
+              <div>
+                <h3>Rincian Belanja RKA / DPA</h3>
+                <p id="rkaChunkStatus">Memuat indeks RKA/DPA...</p>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <select id="rkaPageSize" class="control-select">
+                <option value="50">50 baris / halaman</option>
+                <option value="100">100 baris / halaman</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-scroll" style="max-height:540px">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>SKPD / Sub-Unit</th>
+                  <th>Sub-Kegiatan</th>
+                  <th>Kode Rekening</th>
+                  <th>Uraian Item / SSH</th>
+                  <th>Sumber Dana</th>
+                  <th>Tag</th>
+                  <th class="num">Pagu (Rp)</th>
+                </tr>
+              </thead>
+              <tbody id="rkaTableBody"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="7">GRAND TOTAL PAGU TERFILTER</td>
+                  <td id="rkaTableFooterTotal" class="num tabular">Rp 0</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="pagination-bar">
+            <span id="rkaPageInfo">Menampilkan 0 dari 0 item</span>
+            <div id="rkaPaginationControls" class="page-pills"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 4 — ANALISA PENDAPATAN DAERAH
+           ==================================================================== -->
+      <section id="view-pendapatan" class="view-section hidden">
+        <div class="grid-45-55" style="margin-bottom:16px">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div>
+                <h3>Kontribusi 13 OPD Pengelola Pendapatan</h3>
+                <p>Proporsi target &amp; capaian per OPD pengelola</p>
+              </div>
+            </div>
+            <div class="donut-wrap">
+              <div class="donut-canvas-wrap">
+                <canvas id="chartPendOpd"></canvas>
+                <div class="donut-center"><strong id="pendOpdVal">Rp 0</strong><span id="pendOpdSub">Target</span></div>
+              </div>
+              <div id="pendOpdLegend" class="custom-legend"></div>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div>
+                <h3>Target vs Realisasi Per Jenis Pendapatan</h3>
+                <p>Pajak Daerah, Retribusi Daerah, Lain PAD, &amp; Dana Transfer</p>
+              </div>
+            </div>
+            <div class="chart-box"><canvas id="chartPendCat"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Efektivitas PAD & Integrasi 3 RSUD + 14 Puskesmas Dinkes -->
+        <div class="grid-50-50" style="margin-bottom:16px">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div>
+                <h3>Panel Efektivitas Akun PAD</h3>
+                <p>Sorotan akun melampaui target (&gt;100%) vs tertinggal (&lt;50%)</p>
+              </div>
+              <div class="segmented-toggle">
+                <button type="button" class="segmented-btn active" data-pad-tab="over">Melampaui (&gt;100%)</button>
+                <button type="button" class="segmented-btn" data-pad-tab="lag">Tertinggal (&lt;50%)</button>
+              </div>
+            </div>
+            <div class="table-scroll" style="max-height:280px">
+              <table class="data-table">
+                <thead><tr><th>Akun</th><th>OPD</th><th class="num">Target</th><th class="num">Realisasi</th><th class="num">%</th></tr></thead>
+                <tbody id="pendEffectBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div>
+                <h3>Konsolidasi PAD Kesehatan (3 RSUD + 14 Puskesmas)</h3>
+                <p id="dinkesSummaryText">Integrasi realisasi unit BLUD terhadap target terpusat Dinas Kesehatan</p>
+              </div>
+              <span id="dinkesPctPill" class="pill pill-info tabular">0%</span>
+            </div>
+            <div class="table-scroll" style="max-height:280px">
+              <table class="data-table">
+                <thead><tr><th>Unit Layanan Kesehatan</th><th>Kategori</th><th class="num">Realisasi PAD (Rp)</th><th>Status Pagu</th></tr></thead>
+                <tbody id="pendDinkesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel 90 Kode Akun Pendapatan -->
+        <div class="glass-card section-card">
+          <div class="card-head">
+            <div>
+              <h3>Rincian Kode Akun Pendapatan Daerah</h3>
+              <p id="pendAccCount">0 akun pendapatan terindeks</p>
+            </div>
+            <div class="filter-bar-inline">
+              <select id="pendFilterOpd" class="control-select"><option value="">Semua OPD Pengelola</option></select>
+              <input id="pendSearchInput" class="input-field" type="search" placeholder="Cari kode / nama akun..." style="height:34px;width:230px" />
+            </div>
+          </div>
+          <div class="table-scroll" style="max-height:500px">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Kode Akun</th>
+                  <th>Nama Akun</th>
+                  <th>OPD Pengelola</th>
+                  <th class="num">Target / Pagu (Rp)</th>
+                  <th class="num">Realisasi LRA (Rp)</th>
+                  <th style="width:150px">Pipa &amp; % Capaian</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="pendTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 5 — PUSAT DATA, UPLOAD EXCEL OTOMATIS & MIGRASI DATABASE
+           ==================================================================== -->
+      <section id="view-data" class="view-section hidden">
+        <!-- Row 1: Statistik Database -->
+        <div class="kpi-grid-4" style="margin-bottom:16px">
+          <div class="glass-card kpi-card">
+            <div class="kpi-label">Versi Snapshot Aktif</div>
+            <div id="dbStatActive" class="kpi-value" style="font-size:16px">Belum ada</div>
+            <div id="dbStatCutoff" class="kpi-sub">-</div>
+          </div>
+          <div class="glass-card kpi-card">
+            <div class="kpi-label">Total Baris Terindeks</div>
+            <div id="dbStatRows" class="kpi-value tabular">0</div>
+            <div class="kpi-sub">Anggaran + Pendapatan + LRA</div>
+          </div>
+          <div class="glass-card kpi-card">
+            <div class="kpi-label">Anomali &amp; Dirty Data Dibersihkan</div>
+            <div id="dbStatClean" class="kpi-value tabular">0</div>
+            <div id="dbStatAnomaly" class="kpi-sub">BLUD Rp 0 &amp; Non-SSH terpetakan</div>
+          </div>
+          <div class="glass-card kpi-card">
+            <div class="kpi-label">Status Penyimpanan</div>
+            <div id="dbStatStorage" class="kpi-value" style="font-size:16px">-</div>
+            <div id="dbStatSnapCount" class="kpi-sub">0 arsip snapshot</div>
+          </div>
+        </div>
+
+        <!-- Row 2: Metadata Tagging & 3 Dropzone Upload Excel -->
+        <div class="glass-card section-card" style="margin-bottom:16px">
+          <div class="card-head">
+            <div class="card-title-group">
+              <div class="card-title-icon"><i data-lucide="upload-cloud" style="width:18px;height:18px"></i></div>
+              <div>
+                <h3>Upload Otomatis 3 File Excel SIPD (Client-Side ETL)</h3>
+                <p>Sanitasi \n/spasi, unpivot matriks LRA, dan pemetaan 39 SKPD Induk dikerjakan di browser tanpa timeout server</p>
+              </div>
+            </div>
+          </div>
+
+          <form id="uploadForm">
+            <div class="filter-bar-inline">
+              <div style="flex:1;min-width:130px">
+                <label class="form-label">Tahun Anggaran</label>
+                <input id="upTahun" class="input-field" type="number" value="2026" min="2020" max="2040" required />
+              </div>
+              <div style="flex:1.4;min-width:180px">
+                <label class="form-label">Tahapan APBD</label>
+                <select id="upTahapan" class="select-field">
+                  <option value="APBD Pokok">APBD Pokok</option>
+                  <option value="APBD Pergeseran">APBD Pergeseran</option>
+                  <option value="APBD Perubahan" selected>APBD Perubahan</option>
+                </select>
+              </div>
+              <div style="flex:1.2;min-width:160px">
+                <label class="form-label">Tanggal Cut-Off Data</label>
+                <input id="upCutoff" class="input-field" type="date" required />
+              </div>
+              <div style="flex:1.4;min-width:200px">
+                <label class="form-label">Mode Simpan</label>
+                <select id="upMode" class="select-field">
+                  <option value="new">Snapshot Baru (Riwayat Kurva S)</option>
+                  <option value="overwrite">Timpa Tanggal &amp; Tahapan Sama</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="dropzone-grid">
+              <div class="dropzone" id="dzAnggaran" data-target="fileAnggaran">
+                <i data-lucide="file-spreadsheet" style="width:28px;height:28px;color:var(--primary)"></i>
+                <h4>1. Anggaran (anggaran.xlsx)</h4>
+                <p id="dzAnggaranText">Tarik file ke sini atau klik untuk memilih</p>
+                <span id="dzAnggaranBadge" class="pill pill-neutral">Belum dipilih</span>
+                <input id="fileAnggaran" type="file" accept=".xlsx,.xls" class="hidden" />
+              </div>
+
+              <div class="dropzone" id="dzPendapatan" data-target="filePendapatan">
+                <i data-lucide="file-spreadsheet" style="width:28px;height:28px;color:var(--violet)"></i>
+                <h4>2. Pendapatan (pendapatan.xlsx)</h4>
+                <p id="dzPendapatanText">Tarik file ke sini atau klik untuk memilih</p>
+                <span id="dzPendapatanBadge" class="pill pill-neutral">Belum dipilih</span>
+                <input id="filePendapatan" type="file" accept=".xlsx,.xls" class="hidden" />
+              </div>
+
+              <div class="dropzone" id="dzLra" data-target="fileLra">
+                <i data-lucide="file-spreadsheet" style="width:28px;height:28px;color:var(--sky)"></i>
+                <h4>3. LRA SKPD (LRA_SKPD.xlsx)</h4>
+                <p id="dzLraText">Matriks melebar (687×256) di-unpivot otomatis</p>
+                <span id="dzLraBadge" class="pill pill-neutral">Belum dipilih</span>
+                <input id="fileLra" type="file" accept=".xlsx,.xls" class="hidden" />
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+              <div style="flex:1;min-width:240px">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                  <span id="uploadProgressLabel" style="color:var(--text-secondary);font-weight:600">Siap memproses 3 berkas Excel SIPD</span>
+                  <strong id="uploadProgressPct" class="tabular">0%</strong>
+                </div>
+                <div class="pipe-track" style="height:12px">
+                  <div id="uploadProgressBar" class="pipe-fill pipe-indigo" style="width:0%"></div>
+                </div>
+              </div>
+              <button id="uploadSubmitBtn" type="submit" class="btn btn-primary btn-lg" disabled>
+                <i data-lucide="rocket" style="width:17px;height:17px"></i>
+                <span>Proses ETL &amp; Simpan Snapshot</span>
+              </button>
+            </div>
+
+            <div id="uploadLogBox" class="sync-log hidden"></div>
+          </form>
+        </div>
+
+        <!-- Row 3: Riwayat Snapshot + Panel Migrasi Database Antar-Spreadsheet -->
+        <div class="grid-60-40">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div>
+                <h3>Riwayat Arsip Snapshot</h3>
+                <p>Aktifkan atau hapus versi data APBD yang pernah diunggah</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tahun / Tahapan</th>
+                    <th>Cut-Off</th>
+                    <th class="num">Belanja Real</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="snapshotHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="database-backup" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Migrasi &amp; Delta-Sync Spreadsheet</h3>
+                  <p>Pindai (Dry-Run) lalu impor idempoten tanpa menyentuh database lama</p>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="migSourceInput">ID atau URL Spreadsheet E-BKAD Lama</label>
+              <input id="migSourceInput" class="input-field" type="text" placeholder="https://docs.google.com/spreadsheets/d/..." />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+              <button type="button" id="migScanBtn" class="btn btn-outline-primary btn-sm">
+                <i data-lucide="scan-search" style="width:14px;height:14px"></i>
+                1. Pindai (Dry-Run)
+              </button>
+              <button type="button" id="migExecBtn" class="btn btn-primary btn-sm" disabled>
+                <i data-lucide="refresh-cw" style="width:14px;height:14px"></i>
+                2. Jalankan Delta-Sync
+              </button>
+            </div>
+            <div id="migResultBox" style="font-size:12px;color:var(--text-secondary)">
+              Masukkan ID spreadsheet lama di akun Google yang sama, lalu klik <strong>Pindai</strong> untuk melihat simulasi baris baru/diperbarui sebelum eksekusi.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================================================
+           VIEW 6 — PENGATURAN AKUN & KEAMANAN SCRIPT PROPERTIES
+           ==================================================================== -->
+      <section id="view-akun" class="view-section hidden">
+        <div class="grid-50-50">
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="shield" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Profil &amp; Ubah Password Pimpinan</h3>
+                  <p>Disimpan ter-hash iteratif (300x HMAC-SHA256 + Salt) di Script Properties</p>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.72);border:1px solid var(--divider);margin-bottom:16px">
+              <div class="user-avatar" style="width:44px;height:44px;font-size:15px">KB</div>
+              <div>
+                <strong id="accDisplayName" style="display:block;font-size:14.5px">Kepala BKAD</strong>
+                <span id="accDisplayUser" style="font-size:12px;color:var(--text-muted)">kepala.bkad</span>
+              </div>
+              <span class="pill pill-info" style="margin-left:auto">Executive Admin</span>
+            </div>
+
+            <form id="changePassForm">
+              <div class="form-group">
+                <label class="form-label" for="cpOld">Password Saat Ini</label>
+                <input id="cpOld" class="input-field" type="password" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cpNew">Password Baru (min. 8 karakter)</label>
+                <input id="cpNew" class="input-field" type="password" minlength="8" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cpConf">Konfirmasi Password Baru</label>
+                <input id="cpConf" class="input-field" type="password" minlength="8" required />
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="key-round" style="width:16px;height:16px"></i>
+                Simpan Password Baru
+              </button>
+            </form>
+          </div>
+
+          <div class="glass-card section-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-icon"><i data-lucide="history" style="width:17px;height:17px"></i></div>
+                <div>
+                  <h3>Keamanan Sesi &amp; Audit Log</h3>
+                  <p>Proteksi lockout 5× gagal · Redaksi rahasia otomatis</p>
+                </div>
+              </div>
+              <button type="button" id="akunLogoutBtn" class="btn btn-outline-danger btn-sm">Akhiri Sesi</button>
+            </div>
+            <div id="secStatusStrip" style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap"></div>
+            <div class="table-scroll" style="max-height:330px">
+              <table class="data-table">
+                <thead><tr><th>Waktu</th><th>Aktivitas</th><th>Status</th></tr></thead>
+                <tbody id="auditLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ======================================================================
+       MODAL OVERLAY — EXPORT LAPORAN (6 FORMAT EXCEL + PDF SIAP RAPAT)
+       ====================================================================== -->
+  <div id="exportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-panel">
+      <div class="card-head" style="margin-bottom:10px">
+        <div>
+          <h3 id="exportModalTitle" style="font-size:19px">Export Laporan Eksekutif (.xlsx &amp; .pdf)</h3>
+          <p id="exportContextLabel">APBD Perubahan 2026 · Mode SKPD Induk</p>
+        </div>
+        <button type="button" id="closeExportModalBtn" class="btn btn-ghost btn-sm">
+          <i data-lucide="x" style="width:19px;height:19px"></i>
+        </button>
+      </div>
+
+      <div class="filter-bar-inline" style="padding:10px 14px;border-radius:12px;background:rgba(238,242,255,0.75);font-size:12.5px">
+        <strong style="color:var(--text-secondary)">Orientasi PDF:</strong>
+        <div class="segmented-toggle">
+          <button type="button" class="segmented-btn active" data-pdf-orient="landscape">A4 Landscape</button>
+          <button type="button" class="segmented-btn" data-pdf-orient="portrait">A4 Portrait</button>
+        </div>
+        <span style="margin-left:auto;color:var(--text-muted)">Dihasilkan 100% di browser (instan &amp; bebas kuota GAS)</span>
+      </div>
+
+      <div class="export-grid">
+        <div class="export-card">
+          <div>
+            <h4>1. Ringkasan Eksekutif APBD (Multi-Sheet)</h4>
+            <p>Postur APBD, Rasio Fiskal, Rekap 39 SKPD Induk, &amp; Daftar Early Warning.</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-exp-fmt="1" data-exp-kind="xlsx">Unduh .xlsx</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-exp-fmt="1" data-exp-kind="pdf">Unduh PDF</button>
+          </div>
+        </div>
+
+        <div class="export-card">
+          <div>
+            <h4>2. LRA Standar Akuntansi (Level 1–6)</h4>
+            <p>Sesuai entitas, level rekening, &amp; filter aktif saat ini.</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-exp-fmt="2" data-exp-kind="xlsx">Unduh .xlsx</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-exp-fmt="2" data-exp-kind="pdf">Unduh PDF</button>
+          </div>
+        </div>
+
+        <div class="export-card">
+          <div>
+            <h4>3. Matriks Ranking &amp; Serapan SKPD</h4>
+            <p>Komparasi Pendapatan, Belanja Operasi, Modal, &amp; % Serapan seluruh entitas.</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-exp-fmt="3" data-exp-kind="xlsx">Unduh .xlsx</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-exp-fmt="3" data-exp-kind="pdf">Unduh PDF</button>
+          </div>
+        </div>
+
+        <div class="export-card">
+          <div>
+            <h4>4. Rincian Belanja / RKA-DPA Terfilter</h4>
+            <p>Hasil pencarian &amp; filter 9 level dari 16.853 baris lengkap dengan Grand Total.</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-exp-fmt="4" data-exp-kind="xlsx">Unduh .xlsx</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-exp-fmt="4" data-exp-kind="pdf">Unduh PDF</button>
+          </div>
+        </div>
+
+        <div class="export-card">
+          <div>
+            <h4>5. Laporan Target &amp; Realisasi Pendapatan</h4>
+            <p>Rekap 13 OPD pengelola &amp; rincian 90 kode akun pendapatan daerah.</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-exp-fmt="5" data-exp-kind="xlsx">Unduh .xlsx</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-exp-fmt="5" data-exp-kind="pdf">Unduh PDF</button>
+          </div>
+        </div>
+
+        <div class="export-card">
+          <div>
+            <h4>6. Komparasi Antar Tahapan / Tanggal</h4>
+            <p>Pergerakan realisasi antar snapshot beserta selisih Delta Rp &amp; Delta %.</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-exp-fmt="6" data-exp-kind="xlsx">Unduh .xlsx</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-exp-fmt="6" data-exp-kind="pdf">Unduh PDF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <!-- MODULAR SCRIPTS (Urutan eksekusi terjamin setelah CDN defer) -->
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/etl.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/export.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
