@@ -267,13 +267,22 @@ const EBKAD_API = (function () {
       const activeMeta = (reqId ? snapshots.find(function (s) { return s.snapshot_id === reqId; }) : null) ||
         snapshots.find(function (s) { return s.is_active; }) || snapshots[0] || null;
       const activeBundle = activeMeta ? await idbGet('local_bundle_' + activeMeta.snapshot_id) : null;
+      const padTrend5y = (await idbGet('pad_trend_5y')) || null;
       return wrap({
         verSnap: String((await idbGet('local_ver_snap')) || '1'),
         snapshots: snapshots,
         trend: trend,
         activeMeta: activeMeta,
-        activeBundle: activeBundle
+        activeBundle: activeBundle,
+        padTrend5y: padTrend5y
       }, { cached: true });
+    }
+    if (action === 'pad.saveTrend') {
+      await idbSet('pad_trend_5y', data.padTrend5y || null);
+      const newVer = String(Date.now());
+      await idbSet('local_ver_snap', newVer);
+      await localPushAudit('UPLOAD_PAD_TREND', { fileName: (data.padTrend5y && data.padTrend5y.fileName) || 'Tren PAD 5 Tahun' }, 'OK');
+      return wrap({ saved: true, verSnap: newVer, padTrend5y: data.padTrend5y });
     }
     if (action === 'snapshot.bundle') {
       const snapshots = (await idbGet(LOCAL_CATALOG_KEY)) || [];

@@ -613,13 +613,15 @@
                   </div>
                 </div>
 
-                <!-- Smooth S-Curve SVG + Floating VisionOS Dark Tooltip -->
-                <div class="relative w-full h-[230px] flex items-end">
+                <!-- Smooth S-Curve SVG + Popup Klik Bulan (Revisi 1: muncul hanya saat bulan diklik) -->
+                <div id="dashTrendChartWrap" class="relative w-full h-[230px] flex items-end">
                   <svg id="svgDashTrend" class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 700 230"></svg>
-                  <div id="dashTrendTooltip" class="absolute right-4 top-2 rounded-2xl bg-text-primary/95 text-on-primary p-3 shadow-xl backdrop-blur-xl border border-white/20 pointer-events-none flex flex-col gap-1 min-w-[215px]">
-                    <div class="flex items-center justify-between text-[11px] text-text-muted">
-                      <span id="ttDate">Posisi Aktif</span>
-                      <span class="w-1.5 h-1.5 rounded-full bg-status-success"></span>
+                  <div id="dashTrendTooltip" class="hidden absolute right-4 top-2 z-20 rounded-2xl bg-text-primary/95 text-on-primary p-3.5 shadow-xl backdrop-blur-xl border border-white/20 flex flex-col gap-1.5 min-w-[230px] transition-all duration-200">
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                      <span id="ttDate" class="font-semibold text-white">Bulan Terpilih</span>
+                      <button id="dashTrendTooltipClose" type="button" class="w-5 h-5 rounded-full hover:bg-white/15 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer" title="Tutup">
+                        <span class="material-symbols-outlined text-[14px]">close</span>
+                      </button>
                     </div>
                     <div class="flex items-center justify-between gap-3 text-xs">
                       <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-primary-container"></span>Pendapatan:</span>
@@ -638,10 +640,10 @@
 
                 <div id="dashTrendAxisX" class="flex justify-between items-center text-text-secondary font-label-sm text-label-sm pt-2"></div>
               </div>
-              <div class="pt-space-sm flex items-center justify-between text-text-secondary font-label-sm text-label-sm">
+              <div class="pt-space-sm flex items-center justify-between text-text-secondary font-label-sm text-label-sm gap-2 flex-wrap">
                 <span class="flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-[16px] text-status-success">check_circle</span>
-                  <span id="dashTrendFooterNote">Akumulasi realisasi terverifikasi dari snapshot aktif.</span>
+                  <span class="material-symbols-outlined text-[16px] text-primary">touch_app</span>
+                  <span id="dashTrendFooterNote">Klik nama bulan atau titik kurva untuk menampilkan rincian Pendapatan &amp; Belanja.</span>
                 </span>
                 <button type="button" id="btnDashDownloadRinci" class="text-primary font-semibold hover:underline cursor-pointer">Unduh Data Rinci →</button>
               </div>
@@ -762,10 +764,52 @@
         </section>
 
         <!-- ==================================================================
-             VIEW 2 — PENDAPATAN (ANALISIS PENDAPATAN DAERAH — EXACT STITCH SCREEN 2)
+             VIEW 2 — PENDAPATAN (REVISI 2, 3, 4, 5)
              ================================================================== -->
         <section id="view-pendapatan" class="view-section hidden flex flex-col w-full gap-space-xl">
-          <!-- 1. Header Halaman + Mode Toggle -->
+          <!-- 0. [REVISI 2] INFOGRAFIS TREN REALISASI PAD 5 TAHUN (DI ATAS ANALISIS PENDAPATAN DAERAH) -->
+          <section id="padTrend5ySection" class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md border border-surface-glass-border flex flex-col gap-space-md">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary shrink-0">
+                  <span class="material-symbols-outlined text-[24px]">monitoring</span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="font-headline-md text-headline-md text-text-primary font-bold">Infografis Tren Realisasi PAD (5 Tahun)</h2>
+                    <span id="padTrendRangeBadge" class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-semibold">2022 – 2026</span>
+                    <span id="padTrendSourceBadge" class="px-2.5 py-0.5 rounded-full bg-status-success-bg text-status-success font-label-sm text-label-sm font-semibold">Baseline 5 Tahun</span>
+                  </div>
+                  <p class="font-body-sm text-body-sm text-text-secondary mt-0.5">Perbandingan Target (Anggaran) vs Realisasi Pendapatan Asli Daerah per tahun (dalam Rupiah)</p>
+                </div>
+              </div>
+              <div class="flex items-center flex-wrap gap-3">
+                <span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm text-text-primary font-semibold">
+                  <span class="w-4 h-0.5 border-t-2 border-dashed border-[#4F46E5]"></span> Target (Anggaran)
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-label-sm text-label-sm text-text-primary font-semibold">
+                  <span class="w-4 h-1 rounded-full bg-[#10B981]"></span> Realisasi
+                </span>
+                <button type="button" data-jump="data" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest hover:bg-primary-container hover:text-on-primary text-primary font-label-sm text-label-sm font-semibold shadow-sm transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">upload_file</span>
+                  <span>Perbarui Excel PAD</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Filter Komponen PAD (Total, Pajak, Retribusi, Kekayaan Dipisahkan, Lain-lain PAD) -->
+            <div id="padTrendTabs" class="flex items-center gap-1.5 flex-wrap pt-2 border-t border-outline-variant/30"></div>
+
+            <!-- 2-Line SVG Chart Container -->
+            <div class="w-full rounded-2xl bg-surface-container-lowest/80 border border-surface-glass-border p-4">
+              <svg id="svgPadTrend5y" class="w-full h-auto overflow-visible" viewBox="0 0 920 260"></svg>
+            </div>
+
+            <!-- Ringkasan 5 Tahun (Target, Realisasi, % Capaian) -->
+            <div id="padTrendYearCards" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+          </section>
+
+          <!-- 1. Header Halaman + Mode Toggle (Analisis Pendapatan Daerah) -->
           <section class="flex flex-col gap-space-md bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
               <div class="flex flex-col gap-1 min-w-0">
@@ -818,122 +862,7 @@
             </div>
           </section>
 
-          <!-- 2. Baris 1 (5 / 7 split) -->
-          <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter">
-            <!-- Kartu Kiri: Kontribusi 13 OPD Pengelola Pendapatan -->
-            <div class="xl:col-span-5 bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col justify-between gap-space-lg">
-              <div class="flex items-start justify-between gap-space-sm">
-                <div>
-                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Proporsi Penerimaan</span>
-                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Kontribusi 13 OPD Pengelola Pendapatan</h2>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0">
-                  <span class="material-symbols-outlined text-[22px]">donut_large</span>
-                </div>
-              </div>
-              <div class="flex flex-col sm:flex-row items-center justify-between gap-space-lg my-auto">
-                <div class="relative w-48 h-48 shrink-0 flex items-center justify-center">
-                  <svg id="svgPendDonut" class="w-full h-full -rotate-90" viewBox="0 0 180 180"></svg>
-                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-                    <span class="font-label-sm text-label-sm text-text-secondary uppercase">Total Realisasi</span>
-                    <span id="pendDonutVal" class="font-headline-md text-headline-md text-text-primary font-bold tabular-nums leading-tight mt-0.5">Rp 0</span>
-                  </div>
-                </div>
-                <div id="pendDonutLegend" class="flex flex-col gap-3 w-full min-w-0"></div>
-              </div>
-            </div>
-
-            <!-- Kartu Kanan: Target vs Realisasi Kategori Pendapatan Utama -->
-            <div class="xl:col-span-7 bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col justify-between gap-space-lg">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
-                <div>
-                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Perbandingan Pagu &amp; Capaian</span>
-                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Target vs Realisasi Kategori Pendapatan Utama</h2>
-                </div>
-                <div class="flex items-center gap-4">
-                  <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-surface-container-highest"></span><span class="font-label-sm text-label-sm text-text-secondary">Target Pagu</span></div>
-                  <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-primary-container"></span><span class="font-label-sm text-label-sm text-text-secondary">Realisasi LRA</span></div>
-                </div>
-              </div>
-              <div id="pendCatBars" class="flex flex-col gap-space-md"></div>
-            </div>
-          </section>
-
-          <!-- 3. Baris 2 (50% / 50%: Rasio Efektivitas PAD & Konsolidasi PAD Dinas Kesehatan) -->
-          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
-            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-lg">
-              <div class="flex items-start justify-between gap-space-sm">
-                <div>
-                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Sorotan Kinerja Akun</span>
-                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Rasio Efektivitas PAD</h2>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-status-success-bg flex items-center justify-center text-status-success shrink-0">
-                  <span class="material-symbols-outlined text-[22px]">trending_up</span>
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-                <div class="p-space-md rounded-2xl bg-surface-container-lowest/80 shadow-sm flex flex-col gap-3">
-                  <div class="flex items-center justify-between">
-                    <span class="font-label-sm text-label-sm text-status-success uppercase tracking-wider">Melampaui Target (&gt;100%)</span>
-                    <span class="material-symbols-outlined text-[18px] text-status-success">arrow_upward</span>
-                  </div>
-                  <div id="pendOverList" class="flex flex-col gap-2.5"></div>
-                </div>
-                <div class="p-space-md rounded-2xl bg-surface-container-lowest/80 shadow-sm flex flex-col gap-3">
-                  <div class="flex items-center justify-between">
-                    <span class="font-label-sm text-label-sm text-status-danger uppercase tracking-wider">Akun Tertinggal (&lt;50%)</span>
-                    <span class="material-symbols-outlined text-[18px] text-status-danger">warning</span>
-                  </div>
-                  <div id="pendUnderList" class="flex flex-col gap-2.5"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-lg">
-              <div class="flex flex-wrap items-start justify-between gap-space-sm">
-                <div>
-                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Integrasi 3 RSUD + 14 Puskesmas</span>
-                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Konsolidasi PAD Dinas Kesehatan</h2>
-                </div>
-                <span class="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm inline-flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-[15px]">hub</span>
-                  Anggaran Terpusat di Induk
-                </span>
-              </div>
-              <div id="pendDinkesCards" class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm"></div>
-            </div>
-          </section>
-
-          <!-- 4. Baris 3 (10 SKPD Teratas & 10 SKPD Terbawah — EXACT STITCH) -->
-          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
-            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-md border border-surface-glass-border">
-              <div class="flex items-start justify-between gap-space-sm pb-1 border-b border-outline-variant/40">
-                <div>
-                  <span class="font-label-sm text-label-sm text-status-success uppercase tracking-wider font-semibold flex items-center gap-1">
-                    <span class="material-symbols-outlined text-[16px]">trending_up</span> Peringkat Kinerja Tinggi
-                  </span>
-                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">10 SKPD Teratas - Realisasi Pendapatan Tertinggi</h2>
-                </div>
-                <span class="px-2.5 py-1 rounded-full bg-status-success-bg text-status-success font-label-sm text-label-sm font-bold shrink-0">10 Teratas</span>
-              </div>
-              <div id="pendTop10List" class="flex flex-col gap-2.5"></div>
-            </div>
-
-            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-md border border-surface-glass-border">
-              <div class="flex items-start justify-between gap-space-sm pb-1 border-b border-outline-variant/40">
-                <div>
-                  <span class="font-label-sm text-label-sm text-status-danger uppercase tracking-wider font-semibold flex items-center gap-1">
-                    <span class="material-symbols-outlined text-[16px]">warning</span> Evaluasi &amp; Atensi Khusus
-                  </span>
-                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">10 SKPD Terbawah - Realisasi Pendapatan Terendah</h2>
-                </div>
-                <span class="px-2.5 py-1 rounded-full bg-status-danger-bg text-status-danger font-label-sm text-label-sm font-bold shrink-0">10 Terbawah</span>
-              </div>
-              <div id="pendBot10List" class="flex flex-col gap-2.5"></div>
-            </div>
-          </section>
-
-          <!-- 5. Baris 4: Tabel 90 Kode Akun Pendapatan -->
+          <!-- 2. [REVISI 3] TABEL RINCIAN KODE AKUN / SEMUA OPD PENGELOLA (DIPINDAH KE BAWAH ANALISIS PENDAPATAN DAERAH) -->
           <section class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-lg">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-space-sm flex-1">
@@ -984,6 +913,166 @@
               <div id="revPaginationControls" class="flex items-center gap-1.5"></div>
             </div>
           </section>
+
+          <!-- 3. Baris Kontribusi 13 OPD & Target vs Realisasi Kategori PAD Utama (Revisi 4: Khusus PAD) -->
+          <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter">
+            <!-- Kartu Kiri: Kontribusi 13 OPD Pengelola Pendapatan -->
+            <div class="xl:col-span-5 bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col justify-between gap-space-lg">
+              <div class="flex items-start justify-between gap-space-sm">
+                <div>
+                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Proporsi Penerimaan</span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Kontribusi 13 OPD Pengelola Pendapatan</h2>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0">
+                  <span class="material-symbols-outlined text-[22px]">donut_large</span>
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row items-center justify-between gap-space-lg my-auto">
+                <div class="relative w-48 h-48 shrink-0 flex items-center justify-center">
+                  <svg id="svgPendDonut" class="w-full h-full -rotate-90" viewBox="0 0 180 180"></svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+                    <span class="font-label-sm text-label-sm text-text-secondary uppercase">Total Realisasi</span>
+                    <span id="pendDonutVal" class="font-headline-md text-headline-md text-text-primary font-bold tabular-nums leading-tight mt-0.5">Rp 0</span>
+                  </div>
+                </div>
+                <div id="pendDonutLegend" class="flex flex-col gap-3 w-full min-w-0"></div>
+              </div>
+            </div>
+
+            <!-- Kartu Kanan: Target vs Realisasi Kategori Pendapatan Utama (KHUSUS PAD — Transfer Dipisah!) -->
+            <div class="xl:col-span-7 bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col justify-between gap-space-lg">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+                <div>
+                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Perbandingan Pagu &amp; Capaian PAD (4.1)</span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Target vs Realisasi Kategori Pendapatan Utama (PAD)</h2>
+                </div>
+                <div class="flex items-center gap-4">
+                  <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-surface-container-highest"></span><span class="font-label-sm text-label-sm text-text-secondary">Target Pagu</span></div>
+                  <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-status-success"></span><span class="font-label-sm text-label-sm text-text-secondary">Realisasi PAD</span></div>
+                </div>
+              </div>
+              <div id="pendCatBars" class="flex flex-col gap-space-md"></div>
+            </div>
+          </section>
+
+          <!-- 4. [REVISI 4] SECTION TERSENDIRI: TARGET VS REALISASI PENDAPATAN TRANSFER (PUSAT & PROVINSI) -->
+          <section id="pendTransferSection" class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md border border-surface-glass-border flex flex-col gap-space-lg">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm pb-3 border-b border-outline-variant/40">
+              <div class="flex items-start gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-secondary-fixed/70 flex items-center justify-center text-secondary shrink-0">
+                  <span class="material-symbols-outlined text-[24px]">account_balance</span>
+                </div>
+                <div>
+                  <span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider font-semibold">Dana Perimbangan &amp; Transfer Daerah (4.2)</span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary font-bold mt-0.5">Target vs Realisasi Transfer Pusat &amp; Provinsi</h2>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <div class="px-4 py-2 rounded-2xl bg-surface-container-lowest/90 shadow-sm flex items-center gap-3 tabular-nums">
+                  <span class="font-body-sm text-body-sm text-text-secondary">Target: <strong id="pendTransTotalTarget" class="text-text-primary">Rp 0</strong></span>
+                  <span class="text-text-muted">|</span>
+                  <span class="font-body-sm text-body-sm text-text-secondary">Realisasi: <strong id="pendTransTotalReal" class="text-primary">Rp 0</strong></span>
+                  <span id="pendTransTotalPct" class="px-2.5 py-0.5 rounded-full bg-status-success-bg text-status-success font-label-sm text-label-sm font-bold">0%</span>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+              <div class="p-space-md rounded-2xl bg-surface-container-lowest/75 border border-outline-variant/30 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-headline-sm text-headline-sm text-text-primary font-bold flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[20px] text-primary">public</span>
+                    <span>Transfer Pemerintah Pusat (4.2.01)</span>
+                  </span>
+                  <span id="pendTransPusatPct" class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-bold tabular-nums">0%</span>
+                </div>
+                <div id="pendTransferPusatList" class="flex flex-col gap-2.5"></div>
+              </div>
+              <div class="p-space-md rounded-2xl bg-surface-container-lowest/75 border border-outline-variant/30 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-headline-sm text-headline-sm text-text-primary font-bold flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[20px] text-secondary">location_city</span>
+                    <span>Transfer Antar Daerah / Provinsi (4.2.02)</span>
+                  </span>
+                  <span id="pendTransDaerahPct" class="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-secondary font-label-sm text-label-sm font-bold tabular-nums">0%</span>
+                </div>
+                <div id="pendTransferDaerahList" class="flex flex-col gap-2.5"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. Rasio Efektivitas PAD & Konsolidasi PAD Dinas Kesehatan -->
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-lg">
+              <div class="flex items-start justify-between gap-space-sm">
+                <div>
+                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Sorotan Kinerja Akun</span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Rasio Efektivitas PAD</h2>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-status-success-bg flex items-center justify-center text-status-success shrink-0">
+                  <span class="material-symbols-outlined text-[22px]">trending_up</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                <div class="p-space-md rounded-2xl bg-surface-container-lowest/80 shadow-sm flex flex-col gap-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-sm text-label-sm text-status-success uppercase tracking-wider">Melampaui Target (&gt;100%)</span>
+                    <span class="material-symbols-outlined text-[18px] text-status-success">arrow_upward</span>
+                  </div>
+                  <div id="pendOverList" class="flex flex-col gap-2.5"></div>
+                </div>
+                <div class="p-space-md rounded-2xl bg-surface-container-lowest/80 shadow-sm flex flex-col gap-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-sm text-label-sm text-status-danger uppercase tracking-wider">Akun Tertinggal (&lt;50%)</span>
+                    <span class="material-symbols-outlined text-[18px] text-status-danger">warning</span>
+                  </div>
+                  <div id="pendUnderList" class="flex flex-col gap-2.5"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-lg">
+              <div class="flex flex-wrap items-start justify-between gap-space-sm">
+                <div>
+                  <span class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider">Integrasi 3 RSUD + 14 Puskesmas</span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">Konsolidasi PAD Dinas Kesehatan</h2>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant font-label-sm text-label-sm inline-flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px]">hub</span>
+                  Anggaran Terpusat di Induk
+                </span>
+              </div>
+              <div id="pendDinkesCards" class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm"></div>
+            </div>
+          </section>
+
+          <!-- 6. [REVISI 5] 5 SKPD Teratas & 5 SKPD Terbawah Realisasi Pendapatan -->
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-md border border-surface-glass-border">
+              <div class="flex items-start justify-between gap-space-sm pb-1 border-b border-outline-variant/40">
+                <div>
+                  <span class="font-label-sm text-label-sm text-status-success uppercase tracking-wider font-semibold flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[16px]">trending_up</span> Peringkat Kinerja Tinggi
+                  </span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">5 SKPD Teratas - Realisasi Pendapatan Tertinggi</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-status-success-bg text-status-success font-label-sm text-label-sm font-bold shrink-0">5 Teratas</span>
+              </div>
+              <div id="pendTop5List" class="flex flex-col gap-2.5"></div>
+            </div>
+
+            <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-md flex flex-col gap-space-md border border-surface-glass-border">
+              <div class="flex items-start justify-between gap-space-sm pb-1 border-b border-outline-variant/40">
+                <div>
+                  <span class="font-label-sm text-label-sm text-status-danger uppercase tracking-wider font-semibold flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[16px]">warning</span> Evaluasi &amp; Atensi Khusus
+                  </span>
+                  <h2 class="font-headline-md text-headline-md text-text-primary mt-0.5">5 SKPD Terbawah - Realisasi Pendapatan Terendah</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-status-danger-bg text-status-danger font-label-sm text-label-sm font-bold shrink-0">5 Terbawah</span>
+              </div>
+              <div id="pendBot5List" class="flex flex-col gap-2.5"></div>
+            </div>
+          </section>
         </section>
 
         <!-- ==================================================================
@@ -1012,84 +1101,7 @@
             </div>
           </div>
 
-          <!-- Row 1: 3-Column Distribution Bento Cards -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
-            <!-- Card 1: 8 Urusan Pemerintahan -->
-            <div class="lg:col-span-4 rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col justify-between relative overflow-hidden">
-              <div class="flex items-center justify-between relative z-10">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-10 h-10 rounded-2xl bg-primary-container/10 flex items-center justify-center text-primary">
-                    <span class="material-symbols-outlined text-[22px]">account_balance</span>
-                  </div>
-                  <div>
-                    <h2 class="font-headline-sm text-headline-sm text-text-primary">8 Urusan Pemerintahan</h2>
-                    <p class="font-body-sm text-body-sm text-text-secondary">Distribusi urusan APBD</p>
-                  </div>
-                </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center my-4 relative z-10">
-                <div class="sm:col-span-5 flex justify-center items-center relative">
-                  <svg id="svgRkaUrusan" class="w-36 h-36 transform -rotate-90" viewBox="0 0 100 100"></svg>
-                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                    <span id="rkaUrusanCount" class="font-kpi-number text-kpi-number text-text-primary leading-none">8</span>
-                    <span class="font-label-sm text-[10px] text-text-secondary uppercase tracking-tight">Klaster</span>
-                  </div>
-                </div>
-                <div id="rkaUrusanLegend" class="sm:col-span-7 flex flex-col gap-1.5"></div>
-              </div>
-              <div class="pt-3 flex items-center justify-between font-label-sm text-label-sm text-text-secondary">
-                <span>Belanja Wajib (Mandatory Spending):</span>
-                <span class="font-bold text-status-success flex items-center gap-1">
-                  <span class="material-symbols-outlined text-[15px]">check_circle</span> Terpenuhi (&gt;50%)
-                </span>
-              </div>
-            </div>
-
-            <!-- Card 2: 35 Sumber Dana (2x2 Mini KPI Capsules) -->
-            <div class="lg:col-span-4 rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col justify-between relative overflow-hidden">
-              <div class="flex items-center justify-between relative z-10">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-10 h-10 rounded-2xl bg-secondary-container/10 flex items-center justify-center text-secondary">
-                    <span class="material-symbols-outlined text-[22px]">account_balance_wallet</span>
-                  </div>
-                  <div>
-                    <h2 class="font-headline-sm text-headline-sm text-text-primary">35 Sumber Dana</h2>
-                    <p class="font-body-sm text-body-sm text-text-secondary">Rincian transfer &amp; penerimaan kasda</p>
-                  </div>
-                </div>
-                <span id="rkaSumberBadge" class="px-2.5 py-1 rounded-full bg-secondary-fixed/50 text-secondary font-label-sm text-label-sm font-semibold">35 Sumber</span>
-              </div>
-              <div id="rkaSumberCapsules" class="grid grid-cols-2 gap-2.5 my-3 relative z-10"></div>
-              <div class="pt-2 flex items-center justify-between text-body-sm font-body-sm text-text-secondary">
-                <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary">pie_chart</span><span>Penyaluran RKUD:</span></span>
-                <span id="rkaSumberFooter" class="font-label-md text-label-md text-text-primary font-semibold">Terserap Kas</span>
-              </div>
-            </div>
-
-            <!-- Card 3: Proporsi 4 Jenis Belanja -->
-            <div class="lg:col-span-4 rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col justify-between relative overflow-hidden">
-              <div class="flex items-center justify-between relative z-10">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-10 h-10 rounded-2xl bg-tertiary-container/10 flex items-center justify-center text-tertiary">
-                    <span class="material-symbols-outlined text-[22px]">bar_chart_4_bars</span>
-                  </div>
-                  <div>
-                    <h2 class="font-headline-sm text-headline-sm text-text-primary">Proporsi 4 Jenis Belanja</h2>
-                    <p id="rkaTotalPaguSub" class="font-body-sm text-body-sm text-text-secondary">Pagu total Rp 0</p>
-                  </div>
-                </div>
-              </div>
-              <div id="rkaJenisBars" class="flex flex-col gap-3.5 my-2 relative z-10"></div>
-              <div class="pt-2 flex items-center justify-between text-body-sm font-body-sm text-text-secondary">
-                <span class="text-text-muted">Rasio Modal Minimal:</span>
-                <span id="rkaModalRatioLabel" class="font-label-sm text-label-sm text-status-warning font-semibold flex items-center gap-1">
-                  <span class="material-symbols-outlined text-[15px]">warning</span> Perlu Peningkatan (&gt;20%)
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 2: Audit Search Bar & 9-Level Cascading Filter Card -->
+          <!-- [REVISI 7] Row 1 (Naik ke Atas): Audit Search Bar & 9-Level Cascading Filter Card -->
           <div class="rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col gap-space-md">
             <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-md">
               <div class="relative flex-1">
@@ -1168,7 +1180,7 @@
               <div class="flex flex-col gap-1.5">
                 <label class="font-label-sm text-label-sm text-text-secondary uppercase tracking-wider font-semibold">8. Akun Rekening Belanja</label>
                 <div class="relative">
-                  <select id="fRkaRekening" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/80 text-text-primary font-body-sm text-body-sm appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer pr-9"><option value="">Semua Kode Rekening (Akun 5)</option></select>
+                  <select id="fRkaRekening" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest/80 text-text-primary font-body-sm text-body-sm appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer pr-9"><option value="">Semua Nama Rekening Belanja</option></select>
                   <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none text-[18px]">expand_more</span>
                 </div>
               </div>
@@ -1212,7 +1224,7 @@
             <div id="rkaStageDeltaBanner" class="hidden px-4 py-2.5 rounded-xl bg-primary-fixed/60 text-primary font-body-sm text-body-sm font-medium"></div>
           </div>
 
-          <!-- Row 3: Daftar Rincian Item Belanja (Server-Side Paginated Table) -->
+          <!-- [REVISI 7] Row 2 (Naik): Daftar Rincian Item Belanja (Server-Side Paginated Table) -->
           <div class="rounded-3xl bg-surface-glass backdrop-blur-xl shadow-md overflow-hidden flex flex-col">
             <div class="px-space-xl py-space-md bg-surface-container-lowest/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div class="flex items-center gap-3">
@@ -1276,6 +1288,83 @@
                   <span class="material-symbols-outlined text-[18px]">download_for_offline</span>
                   <span>Ekspor Excel (.xlsx)</span>
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- [REVISI 6 & 7] Row 3 (Paling Bawah): 3-Column Distribution Bento Cards (8 Urusan Lengkap, 35 Sumber Dana, 4 Jenis Belanja) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+            <!-- Card 1: 8 Urusan Pemerintahan (Tampilkan SEMUA 8 Klaster!) -->
+            <div class="lg:col-span-4 rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col justify-between relative overflow-hidden">
+              <div class="flex items-center justify-between relative z-10">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-10 h-10 rounded-2xl bg-primary-container/10 flex items-center justify-center text-primary">
+                    <span class="material-symbols-outlined text-[22px]">account_balance</span>
+                  </div>
+                  <div>
+                    <h2 class="font-headline-sm text-headline-sm text-text-primary">8 Urusan Pemerintahan</h2>
+                    <p class="font-body-sm text-body-sm text-text-secondary">Distribusi lengkap seluruh klaster urusan APBD</p>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-4 my-3 relative z-10">
+                <div class="flex justify-center items-center relative shrink-0">
+                  <svg id="svgRkaUrusan" class="w-32 h-32 transform -rotate-90" viewBox="0 0 100 100"></svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                    <span id="rkaUrusanCount" class="font-kpi-number text-kpi-number text-text-primary leading-none">8</span>
+                    <span class="font-label-sm text-[10px] text-text-secondary uppercase tracking-tight">Klaster</span>
+                  </div>
+                </div>
+                <div id="rkaUrusanLegend" class="flex-1 w-full flex flex-col gap-0.5 min-w-0"></div>
+              </div>
+              <div class="pt-3 flex items-center justify-between font-label-sm text-label-sm text-text-secondary">
+                <span>Belanja Wajib (Mandatory Spending):</span>
+                <span class="font-bold text-status-success flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[15px]">check_circle</span> Terpenuhi (&gt;50%)
+                </span>
+              </div>
+            </div>
+
+            <!-- Card 2: 35 Sumber Dana (2x2 Mini KPI Capsules) -->
+            <div class="lg:col-span-4 rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col justify-between relative overflow-hidden">
+              <div class="flex items-center justify-between relative z-10">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-10 h-10 rounded-2xl bg-secondary-container/10 flex items-center justify-center text-secondary">
+                    <span class="material-symbols-outlined text-[22px]">account_balance_wallet</span>
+                  </div>
+                  <div>
+                    <h2 class="font-headline-sm text-headline-sm text-text-primary">35 Sumber Dana</h2>
+                    <p class="font-body-sm text-body-sm text-text-secondary">Rincian transfer &amp; penerimaan kasda</p>
+                  </div>
+                </div>
+                <span id="rkaSumberBadge" class="px-2.5 py-1 rounded-full bg-secondary-fixed/50 text-secondary font-label-sm text-label-sm font-semibold">35 Sumber</span>
+              </div>
+              <div id="rkaSumberCapsules" class="grid grid-cols-2 gap-2.5 my-3 relative z-10"></div>
+              <div class="pt-2 flex items-center justify-between text-body-sm font-body-sm text-text-secondary">
+                <span class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-primary">pie_chart</span><span>Penyaluran RKUD:</span></span>
+                <span id="rkaSumberFooter" class="font-label-md text-label-md text-text-primary font-semibold">Terserap Kas</span>
+              </div>
+            </div>
+
+            <!-- Card 3: Proporsi 4 Jenis Belanja -->
+            <div class="lg:col-span-4 rounded-3xl bg-surface-glass backdrop-blur-xl p-space-xl shadow-md flex flex-col justify-between relative overflow-hidden">
+              <div class="flex items-center justify-between relative z-10">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-10 h-10 rounded-2xl bg-tertiary-container/10 flex items-center justify-center text-tertiary">
+                    <span class="material-symbols-outlined text-[22px]">bar_chart_4_bars</span>
+                  </div>
+                  <div>
+                    <h2 class="font-headline-sm text-headline-sm text-text-primary">Proporsi 4 Jenis Belanja</h2>
+                    <p id="rkaTotalPaguSub" class="font-body-sm text-body-sm text-text-secondary">Pagu total Rp 0</p>
+                  </div>
+                </div>
+              </div>
+              <div id="rkaJenisBars" class="flex flex-col gap-3.5 my-2 relative z-10"></div>
+              <div class="pt-2 flex items-center justify-between text-body-sm font-body-sm text-text-secondary">
+                <span class="text-text-muted">Rasio Modal Minimal:</span>
+                <span id="rkaModalRatioLabel" class="font-label-sm text-label-sm text-status-warning font-semibold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[15px]">warning</span> Perlu Peningkatan (&gt;20%)
+                </span>
               </div>
             </div>
           </div>
@@ -1361,64 +1450,7 @@
             </div>
           </div>
 
-          <!-- INFOGRAFIS TREN PENATAUSAHAAN & REALISASI KAS PER OPD (EXACT STITCH) -->
-          <section class="bg-surface-glass backdrop-blur-xl rounded-2xl p-6 shadow-[0_10px_25px_-5px_rgba(79,70,229,0.06)] flex flex-col gap-5">
-            <div class="flex flex-col gap-4">
-              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-primary-fixed/80 flex items-center justify-center text-primary shrink-0">
-                    <span class="material-symbols-outlined text-[22px]">show_chart</span>
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <h2 class="font-headline-sm text-headline-sm text-text-primary font-bold">Infografis Tren Penatausahaan &amp; Realisasi Kas</h2>
-                      <span id="opdChartActiveBadge" class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-semibold">Semua OPD (Konsolidasi)</span>
-                    </div>
-                    <p class="font-body-sm text-body-sm text-text-secondary">Perbandingan kurva bulanan Pendapatan, Anggaran, SPD, Anggaran Kas, dan Belanja (Jan – Des)</p>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-3 text-label-sm font-label-sm">
-                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#10B981]"></span>Pendapatan</span>
-                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#4F46E5]"></span>Anggaran</span>
-                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#7C3AED]"></span>SPD</span>
-                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#38BDF8]"></span>Anggaran Kas</span>
-                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#F59E0B]"></span>Belanja</span>
-                </div>
-              </div>
-              <div id="opdChartFilterRow" class="flex items-center gap-2 flex-wrap pt-3 border-t border-outline-variant/30"></div>
-            </div>
-
-            <!-- 5 Summary Value Pills -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
-                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span>Pendapatan</span>
-                <span id="metric-pendapatan" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
-                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#4F46E5]"></span>Anggaran</span>
-                <span id="metric-anggaran" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
-                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#7C3AED]"></span>SPD Terbit</span>
-                <span id="metric-spd" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
-                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#38BDF8]"></span>Anggaran Kas</span>
-                <span id="metric-angkas" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
-                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>Belanja</span>
-                <span id="metric-belanja" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
-              </div>
-            </div>
-
-            <!-- Smooth Multi-Line SVG Chart -->
-            <div class="w-full rounded-2xl bg-surface-container-lowest/75 border border-surface-glass-border p-4">
-              <svg class="w-full h-auto overflow-visible" id="opdSmoothChart" viewBox="0 0 920 270"></svg>
-            </div>
-          </section>
-
-          <!-- CONTROL & FILTER TOOLBAR -->
+          <!-- [REVISI 8] CONTROL & FILTER TOOLBAR (NAIK KE ATAS — DI BAWAH KARTU TOTAL BELANJA REALISASI) -->
           <div class="bg-surface-glass backdrop-blur-xl rounded-2xl p-5 shadow-[0_10px_25px_-5px_rgba(79,70,229,0.06)] flex flex-col gap-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div class="flex flex-wrap items-center gap-3 flex-1">
@@ -1474,7 +1506,7 @@
             <div id="lraEntityBanner" class="hidden px-4 py-2.5 rounded-xl bg-tertiary-fixed/60 text-tertiary font-body-sm text-body-sm font-semibold"></div>
           </div>
 
-          <!-- BUKU BESAR & LAPORAN REALISASI ANGGARAN (LRA) -->
+          <!-- [REVISI 8] BUKU BESAR & LAPORAN REALISASI ANGGARAN (LRA) — NAIK KE ATAS -->
           <div class="bg-surface-glass backdrop-blur-xl rounded-2xl shadow-[0_10px_25px_-5px_rgba(79,70,229,0.06)] overflow-hidden">
             <div class="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div class="flex items-center gap-3">
@@ -1521,6 +1553,63 @@
               </div>
             </div>
           </div>
+
+          <!-- INFOGRAFIS TREN PENATAUSAHAAN & REALISASI KAS PER OPD -->
+          <section class="bg-surface-glass backdrop-blur-xl rounded-2xl p-6 shadow-[0_10px_25px_-5px_rgba(79,70,229,0.06)] flex flex-col gap-5">
+            <div class="flex flex-col gap-4">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-primary-fixed/80 flex items-center justify-center text-primary shrink-0">
+                    <span class="material-symbols-outlined text-[22px]">show_chart</span>
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h2 class="font-headline-sm text-headline-sm text-text-primary font-bold">Infografis Tren Penatausahaan &amp; Realisasi Kas</h2>
+                      <span id="opdChartActiveBadge" class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-semibold">Semua OPD (Konsolidasi)</span>
+                    </div>
+                    <p class="font-body-sm text-body-sm text-text-secondary">Perbandingan kurva bulanan Pendapatan, Anggaran, SPD, Anggaran Kas, dan Belanja (Jan – Des)</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-label-sm font-label-sm">
+                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#10B981]"></span>Pendapatan</span>
+                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#4F46E5]"></span>Anggaran</span>
+                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#7C3AED]"></span>SPD</span>
+                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#38BDF8]"></span>Anggaran Kas</span>
+                  <span class="inline-flex items-center gap-1.5 text-text-secondary"><span class="w-3 h-1 rounded-full bg-[#F59E0B]"></span>Belanja</span>
+                </div>
+              </div>
+              <div id="opdChartFilterRow" class="flex items-center gap-2 flex-wrap pt-3 border-t border-outline-variant/30"></div>
+            </div>
+
+            <!-- 5 Summary Value Pills -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
+                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#10B981]"></span>Pendapatan</span>
+                <span id="metric-pendapatan" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
+                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#4F46E5]"></span>Anggaran</span>
+                <span id="metric-anggaran" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
+                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#7C3AED]"></span>SPD Terbit</span>
+                <span id="metric-spd" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
+                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#38BDF8]"></span>Anggaran Kas</span>
+                <span id="metric-angkas" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
+              </div>
+              <div class="p-3 rounded-xl bg-surface-container-lowest/80 border border-surface-glass-border flex flex-col gap-0.5">
+                <span class="font-label-sm text-[11px] text-text-secondary flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>Belanja</span>
+                <span id="metric-belanja" class="font-headline-sm text-headline-sm text-text-primary font-bold tabular-nums">Rp 0</span>
+              </div>
+            </div>
+
+            <!-- Smooth Multi-Line SVG Chart -->
+            <div class="w-full rounded-2xl bg-surface-container-lowest/75 border border-surface-glass-border p-4">
+              <svg class="w-full h-auto overflow-visible" id="opdSmoothChart" viewBox="0 0 920 270"></svg>
+            </div>
+          </section>
 
           <!-- BOTTOM 50/50 ANALITIK LRA (EXACT STITCH POSITION) -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1842,6 +1931,56 @@
               </div>
             </div>
           </form>
+
+          <!-- [REVISI 2] ROW 2B: UNGGAH DATA EXCEL TREN PAD 5 TAHUN (TARGET VS REALISASI) -->
+          <div id="padTrendUploadCard" class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-[0_10px_25px_-5px_rgba(79,70,229,0.06)] border border-surface-glass-border flex flex-col gap-space-md">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-sm">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-status-success-bg flex items-center justify-center text-status-success shrink-0">
+                  <span class="material-symbols-outlined text-[24px]">monitoring</span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="font-headline-md text-headline-md text-text-primary font-bold">Unggah Data Excel Tren PAD 5 Tahun</h2>
+                    <span id="dzPadTrendBadge" class="px-2.5 py-0.5 rounded-full bg-surface-container-high text-text-secondary font-label-sm text-label-sm font-semibold">Baseline 2022–2026</span>
+                  </div>
+                  <p class="font-body-sm text-body-sm text-text-secondary mt-0.5">Mendukung langsung format matriks LRA multi-tahun (kolom Tahun + ANGGARAN / REALISASI / %) untuk memperbarui infografis 2 garis pada halaman Pendapatan.</p>
+                </div>
+              </div>
+              <button id="btnDownloadPadTemplate" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-lowest border border-outline-variant/60 hover:border-primary text-primary font-label-md text-label-md font-semibold shadow-sm transition-all cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[18px]">download</span>
+                <span>Unduh Format Excel Tren PAD</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-stretch">
+              <div id="dzPadTrend" class="lg:col-span-5 rounded-2xl p-5 border-2 border-dashed border-[#CBD5E1] bg-surface-container-lowest/60 hover:bg-surface-container-low hover:border-status-success/70 transition-all flex flex-col justify-between gap-3">
+                <input id="filePadTrend" accept=".xlsx,.xls,.csv" class="hidden" type="file" />
+                <div>
+                  <div class="p-3 rounded-xl bg-surface-container-high/60 border border-outline-variant/30 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 truncate">
+                      <span class="material-symbols-outlined text-[18px] text-status-success">table_chart</span>
+                      <span id="dzPadTrendName" class="font-label-sm text-label-sm text-text-primary font-semibold truncate">Tren_PAD_5_Tahun.xlsx</span>
+                    </div>
+                    <span id="dzPadTrendSize" class="font-table-cell-num text-table-cell-num text-text-muted shrink-0">-</span>
+                  </div>
+                  <div class="mt-2.5 flex items-center gap-1.5">
+                    <span id="dzPadTrendDot" class="w-2 h-2 rounded-full bg-status-success"></span>
+                    <span id="dzPadTrendInfo" class="font-label-sm text-label-sm text-text-secondary font-semibold">Tarik berkas Excel Tren PAD ke sini atau klik Pilih Berkas</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 pt-2 border-t border-outline-variant/20">
+                  <button type="button" data-pick-file="filePadTrend" class="flex-1 px-3 py-2 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-text-primary hover:border-primary hover:text-primary font-label-sm text-label-sm font-semibold transition-all text-center cursor-pointer">Pilih / Ganti Berkas</button>
+                  <button id="btnSavePadTrend" type="button" disabled class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-status-success hover:opacity-95 disabled:opacity-45 text-white font-label-sm text-label-sm font-bold shadow-sm transition-all cursor-pointer disabled:cursor-not-allowed">
+                    <span class="material-symbols-outlined text-[16px]">save</span>
+                    <span>Simpan Tren PAD</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="padTrendPreviewBox" class="lg:col-span-7 rounded-2xl p-4 bg-surface-container-lowest/75 border border-outline-variant/30 flex flex-col justify-between gap-2"></div>
+            </div>
+          </div>
 
           <!-- ROW 3: Riwayat & Arsip Data (EXACT 9-COL STITCH TABLE) -->
           <div class="bg-surface-glass backdrop-blur-xl rounded-[20px] p-space-xl shadow-[0_10px_25px_-5px_rgba(79,70,229,0.06)] border border-surface-glass-border flex flex-col gap-space-md">

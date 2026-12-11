@@ -50,6 +50,16 @@
     rkaPage: 1,
     rkaPageSize: 50,
 
+    // Dashboard trend click-to-popup state (Revisi 1)
+    dashTrendPoints: [],
+    dashTrendSelectedIdx: -1,
+
+    // Tren PAD 5 Tahun state (Revisi 2)
+    padTrend5y: null,
+    padTrendTab: 'total',
+    padTrendSelectedYrIdx: -1,
+    stagedPadTrend: null,
+
     // Upload staging
     upTahapan: 'APBD Perubahan',
     stagedFiles: { anggaran: null, pendapatan: null, lra: null },
@@ -242,6 +252,20 @@
     state.verSnap = String(data.verSnap || '1');
     state.compareBundle = null;
     state.compareSnapId = '';
+
+    if (data.padTrend5y && data.padTrend5y.seriesByKey && data.padTrend5y.seriesByKey.total) {
+      state.padTrend5y = data.padTrend5y;
+      EBKAD_API.idbSet('pad_trend_5y', data.padTrend5y);
+    } else if (!state.padTrend5y) {
+      state.padTrend5y = EBKAD_ETL.getDefaultPadTrend5y();
+      EBKAD_API.idbGet('pad_trend_5y').then(function (saved) {
+        if (saved && saved.seriesByKey && saved.seriesByKey.total) {
+          state.padTrend5y = saved;
+          if (state.currentView === 'pendapatan') renderPadTrend5ySection();
+          if (state.currentView === 'data') renderPadTrendUploadPreview();
+        }
+      });
+    }
 
     populateGlobalSelectors();
     updateSidebarSummary();
@@ -457,14 +481,12 @@
     $('kpiSilpaReal').textContent = fmtMiliar(b.silpaReal);
     $('kpiSilpaAngg').textContent = b.silpaAngg === 0 ? 'Rp 0,00 (Nihil)' : fmtRpShort(b.silpaAngg);
 
-    // ROW 2: Donut Komposisi & Kurva S
+    // ROW 2: Donut Komposisi & Kurva S (Revisi 1: Popup muncul HANYA saat bulan diklik)
     renderDashboardDonut();
-    EBKAD_CHARTS.renderDashTrendSvg('svgDashTrend', 'dashTrendAxisX', state.trend, b, fmtDateId(m.tanggal_cutoff));
-    $('ttDate').textContent = 'Posisi ' + fmtDateId(m.tanggal_cutoff);
-    $('ttPend').textContent = fmtRpShort(b.pendapatanReal);
-    $('ttBel').textContent = fmtRpShort(b.belanjaReal);
-    $('ttSurplus').textContent = (b.surplusReal >= 0 ? '+' : '') + fmtRpShort(b.surplusReal);
-    $('dashTrendFooterNote').textContent = 'Serapan Belanja ' + fmtPct(b.belanjaPct) + ' · Realisasi Pendapatan ' + fmtPct(b.pendapatanPct) + ' pada ' + (m.tahapan || 'APBD');
+    state.dashTrendSelectedIdx = -1;
+    $('dashTrendTooltip').classList.add('hidden');
+    state.dashTrendPoints = EBKAD_CHARTS.renderDashTrendSvg('svgDashTrend', 'dashTrendAxisX', state.trend, b, fmtDateId(m.tanggal_cutoff), -1);
+    $('dashTrendFooterNote').textContent = 'Klik bulan pada grafik/sumbu untuk melihat nilai Pendapatan & Belanja · Serapan ' + fmtPct(b.belanjaPct);
 
     // ROW 3: Rasio Fiskal + Realisasi Tertinggi (Top 5) + Realisasi Terendah (Bottom 5)
     const fr = sum.fiscalRatios;
@@ -607,14 +629,156 @@
     EBKAD_CHARTS.renderSvgDonut('svgDashDonut', 'dashDonutLegend', items, { cx: 80, cy: 80, r: 62, strokeWidth: 18, maxSlices: 4 });
   }
 
+  function selectDashTrendMonth(idx) {
+    const tt = $('dashTrendTooltip');
+    if (!state.bundle || !state.bundle.summary || !tt) return;
+    const b = state.bundle.summary.baseline;
+    const m = state.activeMeta || {};
+
+    if (idx === null || idx === undefined || idx < 0 || idx === state.dashTrendSelectedIdx || !state.dashTrendPoints[idx]) {
+      state.dashTrendSelectedIdx = -1;
+      tt.classList.add('hidden');
+      state.dashTrendPoints = EBKAD_CHARTS.renderDashTrendSvg('svgDashTrend', 'dashTrendAxisX', state.trend, b, fmtDateId(m.tanggal_cutoff), -1);
+      return;
+    }
+
+    state.dashTrendSelectedIdx = idx;
+    state.dashTrendPoints = EBKAD_CHARTS.renderDashTrendSvg('svgDashTrend', 'dashTrendAxisX', state.trend, b, fmtDateId(m.tanggal_cutoff), idx);
+    const pt = state.dashTrendPoints[idx];
+    if (!pt) return;
+
+    $('ttDate').textContent = 'Bulan ' + pt.fullLabel;
+    $('ttPend').textContent = fmtRpShort(pt.pend);
+    $('ttBel').textContent = fmtRpShort(pt.bel);
+    const surEl = $('ttSurplus');
+    surEl.textContent = (pt.surplus >= 0 ? '+' : '') + fmtRpShort(pt.surplus);
+    surEl.parentElement.className = 'pt-1 mt-0.5 border-t border-white/10 flex items-center justify-between text-[11px] font-semibold ' + (pt.surplus >= 0 ? 'text-status-success' : 'text-status-danger');
+
+    // Posisikan popup agar tidak terpotong di kiri atau kanan
+    if (pt.xPct > 55) {
+      tt.style.left = '12px';
+      tt.style.right = 'auto';
+    } else {
+      tt.style.left = 'auto';
+      tt.style.right = '12px';
+    }
+    tt.classList.remove('hidden');
+  }
+
   // ==========================================================================
-  // VIEW 2 — PENDAPATAN (ANALISIS PENDAPATAN DAERAH)
+  // VIEW 2 — PENDAPATAN (REVISI 2, 3, 4, 5)
   // ==========================================================================
+  function renderPadTrend5ySection() {
+    const data = (state.padTrend5y && state.padTrend5y.seriesByKey && state.padTrend5y.seriesByKey.total)
+      ? state.padTrend5y
+      : EBKAD_ETL.getDefaultPadTrend5y();
+
+    const years = data.years || [];
+    const rangeTxt = years.length >= 2 ? (years[0] + ' – ' + years[years.length - 1]) : (years[0] || '5 Tahun');
+    $('padTrendRangeBadge').textContent = rangeTxt;
+    $('padTrendSourceBadge').textContent = data.source === 'uploaded' ? ('Unggahan: ' + (data.fileName || 'Excel')) : 'Baseline 2022–2026';
+
+    const tabOrder = ['total', 'pajak', 'retribusi', 'kekayaan', 'lainpad'].filter(function (k) { return !!data.seriesByKey[k]; });
+    if (tabOrder.indexOf(state.padTrendTab) === -1) state.padTrendTab = 'total';
+
+    $('padTrendTabs').innerHTML = '<span class="font-label-sm text-label-sm text-text-muted uppercase tracking-wider mr-1">Komponen PAD:</span>' +
+      tabOrder.map(function (k) {
+        const s = data.seriesByKey[k];
+        const act = k === state.padTrendTab;
+        const cls = act
+          ? 'bg-primary-container text-on-primary font-semibold shadow-sm'
+          : 'bg-surface-container-lowest/90 text-text-secondary hover:text-primary shadow-sm';
+        return '<button type="button" data-pad-tab="' + esc(k) + '" class="px-3.5 py-1.5 rounded-full font-label-sm text-label-sm transition-all cursor-pointer ' + cls + '">' + esc(s.label) + '</button>';
+      }).join('');
+
+    const activeSeries = data.seriesByKey[state.padTrendTab] || data.seriesByKey.total;
+    const pts = activeSeries.points || [];
+
+    EBKAD_CHARTS.renderPadTrend5ySvg('svgPadTrend5y', pts, state.padTrendSelectedYrIdx);
+
+    $('padTrendYearCards').innerHTML = pts.map(function (pt, idx) {
+      const isAct = idx === state.padTrendSelectedYrIdx;
+      const pct = pt.target > 0 ? (pt.realisasi / pt.target) * 100 : (pt.pct || 0);
+      const pillCls = pct >= 100
+        ? 'bg-status-success-bg text-status-success'
+        : (pct >= 80 ? 'bg-primary-fixed text-primary' : 'bg-status-warning-bg text-status-warning');
+      const cardCls = isAct
+        ? 'border-primary ring-2 ring-primary/25 bg-surface-container-lowest'
+        : 'border-outline-variant/30 bg-surface-container-lowest/80 hover:border-primary/50';
+      return '<button type="button" data-pad-yr-idx="' + idx + '" class="text-left p-3 rounded-2xl border ' + cardCls + ' transition-all flex flex-col gap-1 cursor-pointer">' +
+        '<div class="flex items-center justify-between gap-1">' +
+          '<span class="font-headline-sm text-headline-sm font-bold text-text-primary tabular-nums">' + esc(pt.tahun) + '</span>' +
+          '<span class="px-2 py-0.5 rounded-full ' + pillCls + ' font-label-sm text-[11px] font-bold tabular-nums">' + pct.toFixed(1).replace('.', ',') + '%</span>' +
+        '</div>' +
+        '<div class="flex items-center justify-between text-[11px] text-text-secondary tabular-nums"><span>Target</span><span class="font-semibold text-[#4F46E5]">' + fmtRpShort(pt.target) + '</span></div>' +
+        '<div class="flex items-center justify-between text-[11px] text-text-secondary tabular-nums"><span>Realisasi</span><span class="font-bold text-[#059669]">' + fmtRpShort(pt.realisasi) + '</span></div>' +
+      '</button>';
+    }).join('');
+  }
+
+  function renderPendTransferSection() {
+    if (!state.bundle || !state.bundle.lra) return;
+    const lraAccs = state.bundle.lra.accounts || [];
+    const findAcc = function (code) {
+      const a = lraAccs.find(function (x) { return x[0] === code; });
+      return a ? { kode: a[0], nama: a[1], target: a[3], real: a[4] } : { kode: code, nama: code, target: 0, real: 0 };
+    };
+
+    const total42 = findAcc('4.2');
+    const pusat4201 = findAcc('4.2.01');
+    const daerah4202 = findAcc('4.2.02');
+
+    const pct42 = total42.target > 0 ? (total42.real / total42.target) * 100 : 0;
+    const pctPusat = pusat4201.target > 0 ? (pusat4201.real / pusat4201.target) * 100 : 0;
+    const pctDaerah = daerah4202.target > 0 ? (daerah4202.real / daerah4202.target) * 100 : 0;
+
+    $('pendTransTotalTarget').textContent = fmtRpShort(total42.target);
+    $('pendTransTotalReal').textContent = fmtRpShort(total42.real);
+    $('pendTransTotalPct').textContent = pct42.toFixed(1).replace('.', ',') + '%';
+    $('pendTransPusatPct').textContent = pctPusat.toFixed(1).replace('.', ',') + '%';
+    $('pendTransDaerahPct').textContent = pctDaerah.toFixed(1).replace('.', ',') + '%';
+
+    const renderSubBars = function (prefix, fallbackAcc, grad) {
+      let subs = lraAccs.filter(function (a) {
+        return a[0].indexOf(prefix + '.') === 0 && a[2] === 4 && (a[3] > 0 || a[4] > 0);
+      }).map(function (a) {
+        return { kode: a[0], nama: a[1], target: a[3], real: a[4] };
+      });
+      if (!subs.length && (fallbackAcc.target > 0 || fallbackAcc.real > 0)) {
+        subs = [fallbackAcc];
+      }
+      if (!subs.length) {
+        return '<div class="font-body-sm text-text-muted py-3">Belum ada rincian akun transfer pada snapshot aktif.</div>';
+      }
+      return subs.map(function (it) {
+        const pct = it.target > 0 ? (it.real / it.target) * 100 : 0;
+        const pCls = pct >= 80 ? 'bg-status-success-bg text-status-success' : (pct >= 50 ? 'bg-status-warning-bg text-status-warning' : 'bg-status-danger-bg text-status-danger');
+        return '<div class="p-3 rounded-xl bg-surface-container-low/70 flex flex-col gap-1.5">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="font-label-md text-label-md text-text-primary font-semibold truncate" title="' + esc(it.kode + ' ' + it.nama) + '">' + esc(it.nama) + '</span>' +
+            '<span class="px-2 py-0.5 rounded-full ' + pCls + ' font-label-sm text-[11px] font-bold tabular-nums shrink-0">' + pct.toFixed(1).replace('.', ',') + '%</span>' +
+          '</div>' +
+          '<div class="flex items-center justify-between text-[11.5px] text-text-secondary tabular-nums">' +
+            '<span>Target: <strong class="text-text-primary">' + fmtRpShort(it.target) + '</strong></span>' +
+            '<span>Realisasi: <strong class="text-primary">' + fmtRpShort(it.real) + '</strong></span>' +
+          '</div>' +
+          '<div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r ' + grad + '" style="width:' + Math.min(100, Math.max(0, pct)).toFixed(1) + '%"></div></div>' +
+        '</div>';
+      }).join('');
+    };
+
+    $('pendTransferPusatList').innerHTML = renderSubBars('4.2.01', pusat4201, 'from-primary-container to-accent-sky');
+    $('pendTransferDaerahList').innerHTML = renderSubBars('4.2.02', daerah4202, 'from-secondary to-tertiary-container');
+  }
+
   function renderPendapatanView() {
     if (!state.bundle || !state.bundle.pendapatan) return;
     const p = state.bundle.pendapatan;
     const b = state.bundle.summary.baseline;
     const m = state.activeMeta || {};
+
+    // 0. [REVISI 2] Infografis Tren PAD 5 Tahun di atas Analisis Pendapatan Daerah
+    renderPadTrend5ySection();
 
     $('pendStagePill').textContent = (m.tahapan || 'APBD Perubahan') + ' ' + (m.tahun || '2026');
     $('pendCutoffPill').textContent = 'Per Tanggal: ' + fmtDateId(m.tanggal_cutoff);
@@ -632,12 +796,12 @@
       cx: 90, cy: 90, r: 68, strokeWidth: 22, maxSlices: 5, otherLabel: 'OPD Lainnya', palette: 'pendapatan', pctOnlyLegend: true
     });
 
-    // 4 Kategori Pendapatan Utama (Target vs Realisasi)
-    const cats = [
+    // [REVISI 4] Target vs Realisasi Kategori Pendapatan Utama — KHUSUS PAD (Transfer dipisah!)
+    const padCats = [
       { key: '4.1.01', label: 'Pajak Daerah', icon: 'receipt_long', color: 'text-primary', grad: 'from-status-success to-accent-sky' },
       { key: '4.1.02', label: 'Retribusi Daerah', icon: 'local_activity', color: 'text-secondary', grad: 'from-status-success to-accent-sky' },
-      { key: '4.1.04', label: 'Lain-lain PAD Sah', icon: 'savings', color: 'text-status-warning', grad: 'from-status-warning to-accent-pink' },
-      { key: '4.2',    label: 'Transfer Pusat / Provinsi', icon: 'account_balance_wallet', color: 'text-primary-container', grad: 'from-primary-container to-secondary-container' }
+      { key: '4.1.03', label: 'Hasil Pengelolaan Kekayaan Dipisahkan', icon: 'account_balance', color: 'text-tertiary', grad: 'from-primary-container to-tertiary' },
+      { key: '4.1.04', label: 'Lain-lain PAD Yang Sah', icon: 'savings', color: 'text-status-warning', grad: 'from-status-warning to-accent-pink' }
     ];
     const lraAccs = state.bundle.lra.accounts;
     const findAcc = function (code) {
@@ -645,7 +809,7 @@
       return a ? { target: a[3], real: a[4] } : { target: 0, real: 0 };
     };
 
-    $('pendCatBars').innerHTML = cats.map(function (c) {
+    $('pendCatBars').innerHTML = padCats.map(function (c) {
       const d = findAcc(c.key);
       const pct = d.target > 0 ? (d.real / d.target) * 100 : 0;
       const pillCls = pct >= 80 ? 'bg-status-success-bg text-status-success' : (pct >= 50 ? 'bg-status-warning-bg text-status-warning' : 'bg-status-danger-bg text-status-danger');
@@ -661,6 +825,9 @@
         '<div class="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r ' + c.grad + '" style="width:' + Math.min(100, Math.max(0, pct)).toFixed(1) + '%"></div></div>' +
       '</div>';
     }).join('');
+
+    // [REVISI 4] Section Tersendiri: Target vs Realisasi Pendapatan Transfer Pusat & Provinsi
+    renderPendTransferSection();
 
     // Baris 2 Kiri: Rasio Efektivitas PAD (>100% & <50%)
     const padOnly = p.accounts.filter(function (a) { return a.kode.indexOf('4.1') === 0 && a.target > 0; });
@@ -726,8 +893,9 @@
       '</div>';
     };
 
-    $('pendTop10List').innerHTML = opdRanked.slice(0, 10).map(function (it, i) { return renderRankRow(it, i + 1, true); }).join('');
-    $('pendBot10List').innerHTML = opdRanked.slice().reverse().slice(0, 10).map(function (it, i) { return renderRankRow(it, opdRanked.length - i, false); }).join('');
+    // [REVISI 5] 5 SKPD Teratas & 5 SKPD Terbawah Realisasi Pendapatan
+    $('pendTop5List').innerHTML = opdRanked.slice(0, 5).map(function (it, i) { return renderRankRow(it, i + 1, true); }).join('');
+    $('pendBot5List').innerHTML = opdRanked.slice().reverse().slice(0, 5).map(function (it, i) { return renderRankRow(it, opdRanked.length - i, false); }).join('');
 
     // Baris 4: Populate OPD dropdown & Render Tabel 90 Kode Akun
     populatePendOpdSelect();
@@ -896,9 +1064,9 @@
     $('rkaSumberBadge').textContent = (agg.sumberDana.length || 35) + ' Sumber';
     $('rkaSumberFooter').textContent = fmtPct(sum.baseline.belanjaPct) + ' Terserap Kas';
 
-    // Card 1: 8 Urusan SVG Donut
+    // [REVISI 6] Card 1: 8 Urusan SVG Donut — tampilkan SEMUA 8 klaster urusan pemerintahan!
     EBKAD_CHARTS.renderSvgDonut('svgRkaUrusan', 'rkaUrusanLegend', agg.urusan, {
-      cx: 50, cy: 50, r: 38, strokeWidth: 12, maxSlices: 5, otherLabel: 'Urusan Lainnya', compactLegend: true
+      cx: 50, cy: 50, r: 38, strokeWidth: 12, showAll: true, compactLegend: true
     });
 
     // Card 2: 35 Sumber Dana (2x2 Mini KPI Capsules)
@@ -977,7 +1145,7 @@
       sets.k.add(r[4]); if (fK !== '' && r[4] !== Number(fK)) continue;
       sets.sk.add(r[5]); if (fSK !== '' && r[5] !== Number(fSK)) continue;
       sets.sd.add(r[6]);
-      sets.r.add(r[7]);
+      sets.r.add(r[8]);
     }
     const toArr = function (set, arr) {
       return Array.from(set).map(function (idx) { return { idx: idx, label: arr[idx] || '-' }; })
@@ -991,7 +1159,7 @@
     fill('fRkaKegiatan', 'Semua Kegiatan (' + sets.k.size + ')', toArr(sets.k, dicts.kegiatan), fK);
     fill('fRkaSubKegiatan', 'Semua Sub-Kegiatan (' + sets.sk.size + ')', toArr(sets.sk, dicts.subKegiatan), fSK);
     fill('fRkaSumber', 'Semua Sumber Dana (' + sets.sd.size + ')', toArr(sets.sd, dicts.sumberDana), fSD);
-    fill('fRkaRekening', 'Semua Kode Rekening (' + sets.r.size + ')', toArr(sets.r, dicts.kodeRek), fR);
+    fill('fRkaRekening', 'Semua Nama Rekening (' + sets.r.size + ')', toArr(sets.r, dicts.namaRek), fR);
   }
 
   function applyRkaFilters(resetPage) {
@@ -1016,7 +1184,7 @@
       if (fK !== '' && r[4] !== Number(fK)) continue;
       if (fSK !== '' && r[5] !== Number(fSK)) continue;
       if (fSD !== '' && r[6] !== Number(fSD)) continue;
-      if (fR !== '' && r[7] !== Number(fR)) continue;
+      if (fR !== '' && r[8] !== Number(fR)) continue;
       if (fSsh === 'ssh' && r[9] === 1) continue;
       if (fSsh === 'nonssh' && r[9] === 0) continue;
       if (q) {
@@ -1459,7 +1627,117 @@
     $('dbStatTimeSub').textContent = m && m.uploaded_at ? ('Diunggah ' + new Date(m.uploaded_at).toLocaleString('id-ID')) : 'Menunggu unggahan 3 berkas SIPD';
     $('dbFilesValidBadge').textContent = m ? '3/3 Valid' : '0/3 Valid';
     $('dbFilesReadyText').textContent = m ? '100% Siap' : 'Menunggu';
+    renderPadTrendUploadPreview();
     renderSnapshotHistory();
+  }
+
+  function renderPadTrendUploadPreview() {
+    const box = $('padTrendPreviewBox');
+    if (!box) return;
+    const active = state.stagedPadTrend || state.padTrend5y || EBKAD_ETL.getDefaultPadTrend5y();
+    const isStaged = !!state.stagedPadTrend;
+    const badge = $('dzPadTrendBadge');
+    if (badge && !isStaged) {
+      badge.textContent = active.source === 'uploaded' ? ('Aktif: ' + (active.fileName || 'Excel')) : 'Baseline 2022–2026';
+    }
+    const pts = (active.seriesByKey && active.seriesByKey.total && active.seriesByKey.total.points) || [];
+    const compCount = active.seriesByKey ? Object.keys(active.seriesByKey).length : 0;
+
+    box.innerHTML =
+      '<div class="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant/25">' +
+        '<span class="font-label-sm text-label-sm uppercase tracking-wider font-bold text-text-primary">' +
+          (isStaged ? 'Pratinjau Berkas Baru (Siap Disimpan)' : 'Data Tren PAD 5 Tahun Aktif Saat Ini') +
+        '</span>' +
+        '<span class="font-label-sm text-[11px] text-primary font-semibold">' + pts.length + ' Tahun • ' + compCount + ' Seri Komponen</span>' +
+      '</div>' +
+      '<div class="overflow-x-auto">' +
+        '<table class="w-full text-left border-collapse text-[12px]">' +
+          '<thead><tr class="text-text-secondary border-b border-outline-variant/25">' +
+            '<th class="py-1.5 px-2">Tahun</th><th class="py-1.5 px-2 text-right">Target PAD</th><th class="py-1.5 px-2 text-right">Realisasi PAD</th><th class="py-1.5 px-2 text-right">% Capaian</th>' +
+          '</tr></thead>' +
+          '<tbody>' + pts.map(function (pt) {
+            const pct = pt.target > 0 ? (pt.realisasi / pt.target) * 100 : (pt.pct || 0);
+            const pCls = pct >= 100 ? 'text-status-success' : (pct >= 80 ? 'text-primary' : 'text-status-warning');
+            return '<tr class="border-b border-outline-variant/15">' +
+              '<td class="py-1.5 px-2 font-bold text-text-primary tabular-nums">' + esc(pt.tahun) + '</td>' +
+              '<td class="py-1.5 px-2 text-right tabular-nums text-[#4F46E5] font-medium">' + fmtRpShort(pt.target) + '</td>' +
+              '<td class="py-1.5 px-2 text-right tabular-nums text-[#059669] font-semibold">' + fmtRpShort(pt.realisasi) + '</td>' +
+              '<td class="py-1.5 px-2 text-right tabular-nums font-bold ' + pCls + '">' + pct.toFixed(2).replace('.', ',') + '%</td>' +
+            '</tr>';
+          }).join('') + '</tbody>' +
+        '</table>' +
+      '</div>';
+  }
+
+  async function handlePadTrendFileSelected(file) {
+    if (!file) return;
+    const dz = $('dzPadTrend');
+    const badge = $('dzPadTrendBadge');
+    const nameEl = $('dzPadTrendName');
+    const sizeEl = $('dzPadTrendSize');
+    const dot = $('dzPadTrendDot');
+    const info = $('dzPadTrendInfo');
+
+    nameEl.textContent = file.name;
+    sizeEl.textContent = fmtBytes(file.size);
+    badge.textContent = 'Memindai...';
+    badge.className = 'px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-semibold';
+
+    try {
+      const parsed = await EBKAD_ETL.parsePadTrendFile(file);
+      state.stagedPadTrend = parsed;
+      dz.classList.add('border-status-success', 'bg-status-success-bg/15');
+      badge.innerHTML = '<span class="material-symbols-outlined text-[14px]">check_circle</span> Tervalidasi';
+      badge.className = 'px-2.5 py-0.5 rounded-full bg-status-success-bg text-status-success font-label-sm text-label-sm font-semibold inline-flex items-center gap-1';
+      dot.className = 'w-2 h-2 rounded-full bg-status-success';
+      info.textContent = 'Terdeteksi ' + parsed.years.length + ' tahun (' + parsed.years.join(', ') + ') — Siap disimpan.';
+      info.className = 'font-label-sm text-label-sm text-status-success font-semibold';
+      $('btnSavePadTrend').disabled = false;
+      renderPadTrendUploadPreview();
+      showToast('Berkas Excel Tren PAD 5 Tahun valid! Klik "Simpan Tren PAD" untuk mengaktifkan.', 'success');
+    } catch (err) {
+      state.stagedPadTrend = null;
+      badge.textContent = 'Gagal Validasi';
+      badge.className = 'px-2.5 py-0.5 rounded-full bg-status-danger-bg text-status-danger font-label-sm text-label-sm font-semibold';
+      dot.className = 'w-2 h-2 rounded-full bg-status-danger';
+      info.textContent = err.message;
+      info.className = 'font-label-sm text-label-sm text-status-danger font-semibold';
+      $('btnSavePadTrend').disabled = true;
+      showToast(err.message, 'error');
+    }
+  }
+
+  async function savePadTrendData() {
+    if (!state.stagedPadTrend) return;
+    const btn = $('btnSavePadTrend');
+    btn.disabled = true;
+    try {
+      const payload = state.stagedPadTrend;
+      // Simpan langsung di IndexedDB agar instan di browser
+      await EBKAD_API.idbSet('pad_trend_5y', payload);
+      state.padTrend5y = payload;
+      state.stagedPadTrend = null;
+      state.padTrendSelectedYrIdx = -1;
+
+      let serverSynced = false;
+      try {
+        const res = await EBKAD_API.call('pad.saveTrend', { padTrend5y: payload });
+        if (res && res.success) serverSynced = true;
+      } catch (e) {
+        serverSynced = false;
+      }
+
+      renderPadTrendUploadPreview();
+      if (state.currentView === 'pendapatan') renderPadTrend5ySection();
+      showToast(
+        serverSynced
+          ? 'Tren PAD 5 Tahun berhasil disimpan ke Google Drive & aktif di halaman Pendapatan!'
+          : 'Tren PAD 5 Tahun aktif di halaman Pendapatan (tersimpan lokal — perbarui deploy GAS agar tersinkronisasi lintas perangkat).',
+        'success'
+      );
+    } finally {
+      btn.disabled = !state.stagedPadTrend;
+    }
   }
 
   function renderSnapshotHistory() {
@@ -1901,6 +2179,61 @@
     $('alertBellBtn').addEventListener('click', function () {
       switchView('dashboard');
       $('earlyWarningCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    // [REVISI 1] Klik bulan pada kartu Realisasi APBD (Beranda) untuk memunculkan popup
+    const onDashTrendClick = function (e) {
+      const el = e.target.closest('[data-trend-idx]');
+      if (!el) return;
+      e.stopPropagation();
+      selectDashTrendMonth(Number(el.getAttribute('data-trend-idx')));
+    };
+    $('svgDashTrend').addEventListener('click', onDashTrendClick);
+    $('dashTrendAxisX').addEventListener('click', onDashTrendClick);
+    $('dashTrendTooltipClose').addEventListener('click', function (e) {
+      e.stopPropagation();
+      selectDashTrendMonth(-1);
+    });
+    document.addEventListener('click', function (e) {
+      if (state.dashTrendSelectedIdx < 0) return;
+      if (e.target.closest('#dashTrendChartWrap') || e.target.closest('#dashTrendAxisX')) return;
+      selectDashTrendMonth(-1);
+    });
+
+    // [REVISI 2] Interaksi Infografis Tren PAD 5 Tahun (Halaman Pendapatan)
+    $('padTrendTabs').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-pad-tab]');
+      if (!b) return;
+      state.padTrendTab = b.dataset.padTab;
+      state.padTrendSelectedYrIdx = -1;
+      renderPadTrend5ySection();
+    });
+    const onPadYrClick = function (e) {
+      const el = e.target.closest('[data-pad-yr-idx]');
+      if (!el) return;
+      const idx = Number(el.getAttribute('data-pad-yr-idx'));
+      state.padTrendSelectedYrIdx = (state.padTrendSelectedYrIdx === idx) ? -1 : idx;
+      renderPadTrend5ySection();
+    };
+    $('svgPadTrend5y').addEventListener('click', onPadYrClick);
+    $('padTrendYearCards').addEventListener('click', onPadYrClick);
+
+    // [REVISI 2] Upload Excel & Template Tren PAD 5 Tahun (Pusat Data)
+    $('btnDownloadPadTemplate').addEventListener('click', function () {
+      EBKAD_ETL.downloadPadTrendTemplate(state.padTrend5y);
+      showToast('Template Format Excel Tren PAD 5 Tahun berhasil diunduh.', 'success');
+    });
+    $('btnSavePadTrend').addEventListener('click', savePadTrendData);
+    const dzPad = $('dzPadTrend'), inpPad = $('filePadTrend');
+    inpPad.addEventListener('change', function (e) {
+      if (e.target.files && e.target.files[0]) handlePadTrendFileSelected(e.target.files[0]);
+    });
+    dzPad.addEventListener('dragover', function (e) { e.preventDefault(); dzPad.classList.add('border-status-success', 'bg-status-success-bg/15'); });
+    dzPad.addEventListener('dragleave', function () { dzPad.classList.remove('border-status-success', 'bg-status-success-bg/15'); });
+    dzPad.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dzPad.classList.remove('border-status-success', 'bg-status-success-bg/15');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handlePadTrendFileSelected(e.dataTransfer.files[0]);
     });
 
     // Donut tabs Beranda

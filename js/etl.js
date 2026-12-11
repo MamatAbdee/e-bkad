@@ -741,6 +741,295 @@ const EBKAD_ETL = (function () {
     };
   }
 
+  // --------------------------------------------------------------------------
+  // 4. PARSER, BASELINE & TEMPLATE TREN PAD 5 TAHUN (Target vs Realisasi)
+  // --------------------------------------------------------------------------
+  function getDefaultPadTrend5y() {
+    return {
+      source: 'baseline',
+      fileName: 'Baseline Tren PAD 2022–2026',
+      uploadedAt: '',
+      years: ['2022', '2023', '2024', '2025', '2026'],
+      seriesByKey: {
+        total: {
+          key: 'total',
+          label: 'Total PAD',
+          uraian: 'PENDAPATAN ASLI DAERAH',
+          points: [
+            { tahun: '2022', target: 199960522000, realisasi: 161869158604, pct: 80.95 },
+            { tahun: '2023', target: 180638848000, realisasi: 171420397746, pct: 94.90 },
+            { tahun: '2024', target: 183429202000, realisasi: 184956715500.8, pct: 100.83 },
+            { tahun: '2025', target: 229734125000, realisasi: 237293217416.01, pct: 103.29 },
+            { tahun: '2026', target: 272398090000, realisasi: 196674263528.42, pct: 72.20 }
+          ]
+        },
+        pajak: {
+          key: 'pajak',
+          label: 'Pajak Daerah',
+          uraian: 'Pendapatan Pajak Daerah - LRA',
+          points: [
+            { tahun: '2022', target: 60389509000, realisasi: 45748269948, pct: 75.76 },
+            { tahun: '2023', target: 57536000000, realisasi: 48396308690, pct: 84.11 },
+            { tahun: '2024', target: 52884000000, realisasi: 51700996630, pct: 97.76 },
+            { tahun: '2025', target: 87935299000, realisasi: 92737795200, pct: 105.46 },
+            { tahun: '2026', target: 101568822000, realisasi: 84187764893, pct: 82.89 }
+          ]
+        },
+        retribusi: {
+          key: 'retribusi',
+          label: 'Retribusi Daerah',
+          uraian: 'Pendapatan Retribusi Daerah - LRA',
+          points: [
+            { tahun: '2022', target: 16805715000, realisasi: 11429337082, pct: 68.01 },
+            { tahun: '2023', target: 12384153000, realisasi: 9817068958, pct: 79.27 },
+            { tahun: '2024', target: 12087584000, realisasi: 8984495217, pct: 74.33 },
+            { tahun: '2025', target: 9339858000, realisasi: 7972997266, pct: 85.37 },
+            { tahun: '2026', target: 14369172000, realisasi: 6225290959, pct: 43.32 }
+          ]
+        },
+        kekayaan: {
+          key: 'kekayaan',
+          label: 'Kekayaan Dipisahkan',
+          uraian: 'Pendapatan Hasil Pengelolaan Kekayaan Daerah yang Dipisahkan - LRA',
+          points: [
+            { tahun: '2022', target: 7500000000, realisasi: 5753407858, pct: 76.71 },
+            { tahun: '2023', target: 6000000000, realisasi: 5693280114, pct: 94.89 },
+            { tahun: '2024', target: 5742500000, realisasi: 5742455882, pct: 100.00 },
+            { tahun: '2025', target: 6100331000, realisasi: 6100330937, pct: 100.00 },
+            { tahun: '2026', target: 6500000000, realisasi: 6479050417, pct: 99.68 }
+          ]
+        },
+        lainpad: {
+          key: 'lainpad',
+          label: 'Lain-lain PAD Sah',
+          uraian: 'Lain-lain PAD Yang Sah - LRA',
+          points: [
+            { tahun: '2022', target: 115265298000, realisasi: 98938143716, pct: 85.84 },
+            { tahun: '2023', target: 104718695000, realisasi: 107513739984, pct: 102.67 },
+            { tahun: '2024', target: 112715118000, realisasi: 118528767771.8, pct: 105.16 },
+            { tahun: '2025', target: 126358637000, realisasi: 130482094013.01, pct: 103.26 },
+            { tahun: '2026', target: 149960096000, realisasi: 99782157259.42, pct: 66.54 }
+          ]
+        }
+      }
+    };
+  }
+
+  function classifyPadRowKey(label) {
+    const u = cleanStr(label).toUpperCase();
+    if (!u) return '';
+    if (/^PENDAPATAN ASLI DAERAH\b|^TOTAL\s+PAD\b|^PAD\b/.test(u) && !/LAIN|PAJAK|RETRIBUSI|KEKAYAAN/.test(u)) return 'total';
+    if (/PAJAK DAERAH/.test(u)) return 'pajak';
+    if (/RETRIBUSI DAERAH/.test(u)) return 'retribusi';
+    if (/KEKAYAAN DAERAH.*DIPISAHKAN/.test(u)) return 'kekayaan';
+    if (/LAIN[-\s]*LAIN\s+PAD/.test(u)) return 'lainpad';
+    return '';
+  }
+
+  async function parsePadTrendFile(file) {
+    const wb = await readWorkbookFile(file);
+    let bestResult = null;
+
+    // 1) Cari sheet dengan format matriks multi-tahun: baris Tahun (2022..2026) + baris ANGGARAN/TARGET & REALISASI
+    for (let sIdx = 0; sIdx < wb.SheetNames.length; sIdx++) {
+      const sheetName = wb.SheetNames[sIdx];
+      const ws = wb.Sheets[sheetName];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+      if (!aoa || aoa.length < 3) continue;
+
+      let yearRowIdx = -1;
+      let subRowIdx = -1;
+      let yearBlocks = [];
+
+      for (let r = 0; r < Math.min(25, aoa.length - 1); r++) {
+        const row = aoa[r] || [];
+        const nextRow = aoa[r + 1] || [];
+        const foundYears = [];
+        for (let c = 0; c < row.length; c++) {
+          const cellTxt = cleanStr(row[c]);
+          const ym = cellTxt.match(/^(20\d{2})$/);
+          if (ym) {
+            foundYears.push({ tahun: ym[1], col: c });
+          }
+        }
+        if (foundYears.length >= 2) {
+          const blocks = [];
+          for (let i = 0; i < foundYears.length; i++) {
+            const startCol = foundYears[i].col;
+            const endCol = (i + 1 < foundYears.length) ? foundYears[i + 1].col : Math.min(nextRow.length, startCol + 4);
+            let targetCol = -1, realCol = -1;
+            for (let c = startCol; c < endCol; c++) {
+              const sub = cleanStr(nextRow[c]).toUpperCase();
+              if (targetCol === -1 && /ANGGARAN|TARGET|PAGU/.test(sub)) targetCol = c;
+              else if (realCol === -1 && /REALISASI/.test(sub)) realCol = c;
+            }
+            if (targetCol > -1 && realCol > -1) {
+              blocks.push({ tahun: foundYears[i].tahun, targetCol: targetCol, realCol: realCol });
+            }
+          }
+          if (blocks.length >= 2) {
+            yearRowIdx = r;
+            subRowIdx = r + 1;
+            yearBlocks = blocks;
+            break;
+          }
+        }
+      }
+
+      if (yearRowIdx > -1 && yearBlocks.length >= 2) {
+        // Ambil maks 5 tahun terakhir agar selalu pas untuk infografis 5 tahun
+        const selectedBlocks = yearBlocks.slice(-5);
+        const firstDataCol = selectedBlocks[0].targetCol;
+        const seriesByKey = {};
+        const keyMeta = {
+          total:     { label: 'Total PAD', defaultUraian: 'PENDAPATAN ASLI DAERAH' },
+          pajak:     { label: 'Pajak Daerah', defaultUraian: 'Pendapatan Pajak Daerah - LRA' },
+          retribusi: { label: 'Retribusi Daerah', defaultUraian: 'Pendapatan Retribusi Daerah - LRA' },
+          kekayaan:  { label: 'Kekayaan Dipisahkan', defaultUraian: 'Pendapatan Hasil Pengelolaan Kekayaan Daerah yang Dipisahkan - LRA' },
+          lainpad:   { label: 'Lain-lain PAD Sah', defaultUraian: 'Lain-lain PAD Yang Sah - LRA' }
+        };
+
+        for (let r = subRowIdx + 1; r < aoa.length; r++) {
+          const row = aoa[r] || [];
+          let uraian = '';
+          for (let c = 0; c < Math.min(firstDataCol, row.length); c++) {
+            const t = cleanStr(row[c]);
+            if (t) { uraian = t; break; }
+          }
+          const key = classifyPadRowKey(uraian);
+          if (!key || seriesByKey[key]) continue;
+
+          const pts = selectedBlocks.map(function (b) {
+            const tgt = toNum(row[b.targetCol]);
+            const real = toNum(row[b.realCol]);
+            const pct = tgt > 0 ? (real / tgt) * 100 : 0;
+            return { tahun: b.tahun, target: tgt, realisasi: real, pct: Number(pct.toFixed(2)) };
+          });
+          const hasAnyVal = pts.some(function (pt) { return pt.target > 0 || pt.realisasi > 0; });
+          if (hasAnyVal) {
+            seriesByKey[key] = {
+              key: key,
+              label: keyMeta[key].label,
+              uraian: uraian || keyMeta[key].defaultUraian,
+              points: pts
+            };
+          }
+        }
+
+        // Jika baris Total PAD tidak ada tetapi komponennya ada, jumlahkan otomatis
+        if (!seriesByKey.total && Object.keys(seriesByKey).length > 0) {
+          const compKeys = Object.keys(seriesByKey);
+          const pts = selectedBlocks.map(function (b, idx) {
+            let tgt = 0, real = 0;
+            compKeys.forEach(function (k) {
+              tgt += seriesByKey[k].points[idx].target;
+              real += seriesByKey[k].points[idx].realisasi;
+            });
+            return { tahun: b.tahun, target: tgt, realisasi: real, pct: tgt > 0 ? Number(((real / tgt) * 100).toFixed(2)) : 0 };
+          });
+          seriesByKey.total = { key: 'total', label: 'Total PAD', uraian: 'PENDAPATAN ASLI DAERAH', points: pts };
+        }
+
+        if (seriesByKey.total) {
+          bestResult = {
+            source: 'uploaded',
+            fileName: file.name,
+            sheetName: sheetName,
+            uploadedAt: new Date().toISOString(),
+            years: selectedBlocks.map(function (b) { return b.tahun; }),
+            seriesByKey: seriesByKey
+          };
+          break;
+        }
+      }
+    }
+
+    // 2) Fallback: format tabel vertikal sederhana (Kolom TAHUN | ANGGARAN/TARGET | REALISASI)
+    if (!bestResult) {
+      for (let sIdx = 0; sIdx < wb.SheetNames.length; sIdx++) {
+        const sheetName = wb.SheetNames[sIdx];
+        const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '', raw: true });
+        if (!aoa || aoa.length < 2) continue;
+        for (let r = 0; r < Math.min(10, aoa.length - 1); r++) {
+          const hdr = (aoa[r] || []).map(function (h) { return cleanStr(h).toUpperCase(); });
+          const cTh = hdr.findIndex(function (h) { return /^TAHUN$/.test(h); });
+          const cTg = hdr.findIndex(function (h) { return /TARGET|ANGGARAN|PAGU/.test(h); });
+          const cRl = hdr.findIndex(function (h) { return /REALISASI/.test(h); });
+          if (cTh > -1 && cTg > -1 && cRl > -1) {
+            const pts = [];
+            for (let i = r + 1; i < aoa.length; i++) {
+              const row = aoa[i] || [];
+              const th = cleanStr(row[cTh]).match(/20\d{2}/);
+              if (!th) continue;
+              const tgt = toNum(row[cTg]);
+              const real = toNum(row[cRl]);
+              pts.push({ tahun: th[0], target: tgt, realisasi: real, pct: tgt > 0 ? Number(((real / tgt) * 100).toFixed(2)) : 0 });
+            }
+            if (pts.length >= 2) {
+              const sliced = pts.slice(-5);
+              bestResult = {
+                source: 'uploaded',
+                fileName: file.name,
+                sheetName: sheetName,
+                uploadedAt: new Date().toISOString(),
+                years: sliced.map(function (p) { return p.tahun; }),
+                seriesByKey: {
+                  total: { key: 'total', label: 'Total PAD', uraian: 'PENDAPATAN ASLI DAERAH', points: sliced }
+                }
+              };
+              break;
+            }
+          }
+        }
+        if (bestResult) break;
+      }
+    }
+
+    if (!bestResult) {
+      throw new Error('Format Excel Tren PAD 5 Tahun tidak dikenali. Pastikan tersedia kolom Tahun (mis. 2022–2026) dengan sub-kolom ANGGARAN/TARGET & REALISASI untuk baris PENDAPATAN ASLI DAERAH.');
+    }
+
+    return bestResult;
+  }
+
+  function downloadPadTrendTemplate(currentData) {
+    const data = (currentData && currentData.seriesByKey && currentData.seriesByKey.total) ? currentData : getDefaultPadTrend5y();
+    const years = data.years || ['2022', '2023', '2024', '2025', '2026'];
+
+    const rowTitle = ['URAIAN', '', '', ''];
+    const rowSub = ['', '', '', ''];
+    years.forEach(function (y) {
+      rowTitle.push(Number(y), '', '');
+      rowSub.push('ANGGARAN', 'REALISASI', '%');
+    });
+
+    const aoa = [
+      ['TREN TARGET DAN REALISASI PENDAPATAN ASLI DAERAH (PAD) 5 TAHUN', '', '', '', '(dalam rupiah)'],
+      rowTitle,
+      rowSub,
+      []
+    ];
+
+    const order = ['total', 'pajak', 'retribusi', 'kekayaan', 'lainpad'];
+    order.forEach(function (k) {
+      const s = data.seriesByKey[k];
+      if (!s) return;
+      const row = k === 'total' ? ['', s.uraian, '', ''] : ['', '', s.uraian, ''];
+      s.points.forEach(function (pt) {
+        row.push(pt.target, pt.realisasi, pt.target > 0 ? Number(((pt.realisasi / pt.target) * 100).toFixed(2)) : 0);
+      });
+      aoa.push(row);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 4 }, { wch: 28 }, { wch: 48 }, { wch: 4 }].concat(
+      years.reduce(function (acc) { return acc.concat([{ wch: 18 }, { wch: 18 }, { wch: 9 }]); }, [])
+    );
+    XLSX.utils.book_append_sheet(wb, ws, 'Tren PAD 5 Tahun');
+    XLSX.writeFile(wb, 'Format_Tren_PAD_5_Tahun_EBKAD.xlsx');
+  }
+
   function formatCompactRp(n) {
     const abs = Math.abs(n || 0);
     const sign = n < 0 ? '-' : '';
@@ -754,6 +1043,9 @@ const EBKAD_ETL = (function () {
     parseAnggaranFile: parseAnggaranFile,
     parsePendapatanFile: parsePendapatanFile,
     parseLraFile: parseLraFile,
+    parsePadTrendFile: parsePadTrendFile,
+    getDefaultPadTrend5y: getDefaultPadTrend5y,
+    downloadPadTrendTemplate: downloadPadTrendTemplate,
     buildSnapshotBundle: buildSnapshotBundle,
     formatCompactRp: formatCompactRp
   };
